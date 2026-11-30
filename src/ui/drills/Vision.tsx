@@ -140,14 +140,13 @@ function Knight({ theme, rec }: { theme: string; rec: Rec }) {
   const [result, setResult] = useState<null | boolean>(null);
   useEffect(() => { setPath([]); setResult(null); }, [drill]);
   const cur = path[path.length - 1] ?? drill.from;
-  const fen = `8/8/8/8/8/8/8/8 w - - 0 1`;
   const overlay: Record<string, string> = { [drill.to]: 'rgba(79,179,154,.65)' };
   for (const b of drill.blocked) overlay[b] = 'rgba(224,90,79,.55)';
   for (const p of path) overlay[p] = 'rgba(108,150,230,.55)';
   const labels: Record<string, string> = { [drill.from]: '♞', [drill.to]: '◎' };
   path.forEach((p, i) => { labels[p] = String(i + 1); });
   return (
-    <DrillLayout board={<MiniBoard fen={fen} theme={theme} overlay={overlay} labels={labels} onSquare={result !== null ? undefined : (s) => {
+    <DrillLayout board={<MiniBoard theme={theme} overlay={overlay} labels={labels} onSquare={result !== null ? undefined : (s) => {
       if (!knightSteps(cur).includes(s) || drill.blocked.includes(s)) return;
       const np = [...path, s];
       setPath(np);

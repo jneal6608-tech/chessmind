@@ -23,7 +23,7 @@ export function VisualizeDrills({ theme, horizon }: { theme: string; horizon: nu
   const d = useDrill(kind === 'visualize' ? 'calc_visualize' : 'calc_count');
   return (
     <DrillShell title="Calculation" marks={d.marks} intro={kind === 'visualize'
-      ? <>The board does <b>not</b> move. The first moves of the line are written below: play them in your head, then make the next move on the board as if they had been played. {horizon !== null ? `Your calculation horizon from your games: ${horizon} move${horizon === 1 ? '' : 's'}. Train one step beyond it.` : ''}</>
+      ? <>The board does <b>not</b> move. The first moves of the line are written below: play them in your head, then type the next move as if they had been played. {horizon !== null ? `Your calculation horizon from your games: ${horizon} move${horizon === 1 ? '' : 's'}. Train one step beyond it.` : ''}</>
       : 'A capture is shown. Count every recapture to the end: who comes out ahead?'}>
       <div className="mb-4 flex flex-wrap gap-2"><Segmented value={kind} onChange={setKind} options={[{ value: 'visualize', label: 'Visualise the line' }, { value: 'count', label: 'Count the exchange' }]} />
         {kind === 'visualize' && <Segmented value={String(depth) as '1' | '2'} onChange={(v) => setDepth(Number(v) as 1 | 2)} options={[{ value: '1', label: '2 half-moves ahead' }, { value: '2', label: '4 half-moves ahead' }]} />}</div>
