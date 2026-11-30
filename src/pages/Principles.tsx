@@ -8,6 +8,8 @@ import { Page, Card, Spinner, Empty, Bar } from '../ui/common';
 import { Board, type Arrow } from '../ui/Board';
 import { CoachSays, CoachAvatar, type Mood } from '../ui/Coach';
 import { Explained } from '../ui/Explained';
+import { useCoach } from '../services/coach';
+import { lineToWords, parseLine } from '../chess/language';
 import { useAppData, type AppData } from '../services/data';
 import type { LessonRecord } from '../store/lessons';
 import { PRINCIPLES, PRINCIPLE_BY_ID, CATEGORIES, LEVEL_LABEL, principlesFor, type Principle, type LessonStep } from '../data/principles';
@@ -32,42 +34,50 @@ export function PrinciplesPage({ route }: { route: string[] }) {
     const p = PRINCIPLE_BY_ID.get(route[1]);
     return p ? <Lesson key={p.id} p={p} data={data} /> : <Page title="Principles"><Empty>Lesson not found.</Empty></Page>;
   }
-  return <Home data={data} />;
+  return <Home data={data} cat0={route[0] === 'cat' ? route[1] : undefined} forKey={route[0] === 'for' ? route[1] : undefined} />;
 }
 
-function Home({ data }: { data: AppData }) {
+/** How long the move sequences in a lesson are (half-moves): long ones need fluent notation and calculation. */
+export function lessonDepth(p: Principle): number {
+  return Math.max(0, ...p.steps.map((st) => (st.moves ? st.moves.trim().split(/\s+/).filter((x) => !/^\d+\.+$/.test(x)).length : 0)));
+}
+
+function Home({ data, cat0, forKey }: { data: AppData; cat0?: string; forKey?: string }) {
+  const coach = useCoach(data);
+  const maxLine = coach?.language.maxLine ?? 8;
   const done = useMemo(() => new Set(Object.keys(data.lessons)), [data.lessons]);
   const top = data.profile.top.map((w) => w.key);
-  const recs = principlesFor([...top, ...data.profile.stats.slice(0, 6).map((s) => s.key)]).slice(0, 4);
+  // Lessons whose lines fit your current chess-language level come first; deeper ones are marked, never hidden.
+  const recs = principlesFor(forKey ? [forKey] : [...top, ...data.profile.stats.slice(0, 6).map((s) => s.key)]).sort((a, b) => Number(lessonDepth(a) > maxLine) - Number(lessonDepth(b) > maxLine)).slice(0, 4);
   const level = levelFor(data.strength.rating, data.settings.coachLevel);
-  const [cat, setCat] = useState<string>('all');
+  const [cat, setCat] = useState<string>(cat0 && CATEGORIES.includes(cat0 as never) ? cat0 : 'all');
   const list = PRINCIPLES.filter((p) => cat === 'all' || p.category === cat);
   return (
-    <Page title="Principles" subtitle="The ideas strong players use without thinking, taught on real positions. Each lesson ends with challenges on the board.">
+    <Page title="Lessons" subtitle="The ideas strong players use without thinking, taught on real positions. Each lesson ends with challenges on the board.">
       <Card className="card-hi mb-5">
         <CoachSays mood="happy" size={64}>
           {recs.length
             ? <>From your games, these lessons hit your biggest leaks first: <b>{top.map((k) => WEAKNESS[k]?.label).filter(Boolean).join(', ') || 'your recent mistakes'}</b>. Do one a day, then train the matching exercises right after.</>
             : <>Play or import a few games and I'll put the lessons that fix your mistakes at the top. Meanwhile start with <b>Checks, captures, threats</b>: it is the habit that separates 1500 from 2000.</>}
-          <span className="block mt-1 text-xs text-ink-400">{done.size}/{PRINCIPLES.length} lessons done · explanations at {level === 'beginner' ? 'simple' : level === 'intermediate' ? 'club' : 'advanced'} level</span>
+          <span className="block mt-1 text-xs text-ink-400">{done.size}/{PRINCIPLES.length} lessons done · explanations at {level === 'beginner' ? 'simple' : level === 'intermediate' ? 'club' : 'advanced'} level{coach ? ` · chess language level ${coach.language.level}: lessons with lines longer than ${maxLine / 2} moves are marked "long lines"` : ''}</span>
         </CoachSays>
         <div className="mt-3"><Bar value={done.size} max={PRINCIPLES.length} /></div>
-        {recs.length > 0 && <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">{recs.map((p) => <LessonCard key={p.id} p={p} rec={data.lessons[p.id]} why={p.fixes.filter((k) => top.includes(k)).map((k) => WEAKNESS[k]?.label).join(', ')} />)}</div>}
+        {recs.length > 0 && <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">{recs.map((p) => <LessonCard key={p.id} p={p} rec={data.lessons[p.id]} deep={lessonDepth(p) > maxLine} why={p.fixes.filter((k) => top.includes(k)).map((k) => WEAKNESS[k]?.label).join(', ')} />)}</div>}
       </Card>
       <div className="mb-4 flex flex-wrap gap-1.5">
         {['all', ...CATEGORIES].map((c) => <button key={c} onClick={() => setCat(c)} className={`chip !py-1 ${cat === c ? 'text-brass-300 border-brass-600' : ''}`}>{c === 'all' ? 'All' : c}</button>)}
       </div>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{list.map((p) => <LessonCard key={p.id} p={p} rec={data.lessons[p.id]} />)}</div>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{list.map((p) => <LessonCard key={p.id} p={p} rec={data.lessons[p.id]} deep={lessonDepth(p) > maxLine} />)}</div>
     </Page>
   );
 }
 
-function LessonCard({ p, rec, why }: { p: Principle; rec?: LessonRecord; why?: string }) {
+function LessonCard({ p, rec, why, deep }: { p: Principle; rec?: LessonRecord; why?: string; deep?: boolean }) {
   const done = !!rec;
   const tasks = p.steps.filter((s) => s.task).length;
   return (
-    <a href={`#/principles/lesson/${p.id}`} className="card p-4 hover:border-ink-500 transition-colors flex flex-col">
-      <div className="flex items-center justify-between gap-2"><span className="label">{p.category}</span><span className="chip !text-[10px]">{LEVEL_LABEL[p.level]}</span></div>
+    <a href={`#/learn/lesson/${p.id}`} className="card p-4 hover:border-ink-500 transition-colors flex flex-col">
+      <div className="flex items-center justify-between gap-2"><span className="label">{p.category}</span><span className="flex gap-1">{deep && <span className="chip !text-[10px] text-mistake border-mistake/50" title="This lesson uses longer move sequences than your current chess-language level. You can still do it: tap any move to read it in words.">long lines</span>}<span className="chip !text-[10px]">{LEVEL_LABEL[p.level]}</span></span></div>
       <div className="mt-1 font-semibold h-display text-lg leading-snug">{p.title}{done && <span className="ml-1 text-good text-sm">✓</span>}</div>
       <p className="mt-1 text-sm text-ink-300 flex-1">{p.rule}</p>
       <div className="mt-2 text-[11px] text-ink-500">{p.steps.length} steps{tasks ? ` · ${tasks} challenge${tasks > 1 ? 's' : ''}` : ''}{why ? ` · fixes: ${why}` : ''}</div>
@@ -105,6 +115,7 @@ function lastMoveOf(s: LessonStep): [string, string] | undefined {
 
 function Lesson({ p, data }: { p: Principle; data: AppData }) {
   const level = levelFor(data.strength.rating, data.settings.coachLevel);
+  const words = useCoach(data)?.language.words ?? false;
   const fens = useMemo(() => positions(p.steps), [p.id]);
   const [i, setI] = useState(0);
   const [fen, setFen] = useState(fens[0]);
@@ -187,7 +198,7 @@ function Lesson({ p, data }: { p: Principle; data: AppData }) {
 
   return (
     <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-6 py-3 sm:py-6 fade-in">
-      <div className="mb-3 px-2 sm:px-0"><a href="#/principles" className="text-xs text-ink-400 hover:text-ink-200">← Principles</a>
+      <div className="mb-3 px-2 sm:px-0"><a href="#/learn" className="text-xs text-ink-400 hover:text-ink-200">← Principles</a>
         <h1 className="h-display text-2xl">{p.title}</h1><p className="text-sm text-ink-300">{p.rule}</p></div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_400px] items-start">
         <div className="mx-auto w-full max-w-[min(100%,calc(100vh-200px))]">
@@ -200,6 +211,7 @@ function Lesson({ p, data }: { p: Principle; data: AppData }) {
               <div className="mb-3 flex gap-1">{p.steps.map((s, j) => <span key={j} className={`h-1.5 flex-1 rounded-full ${j < i ? 'bg-brass-500' : j === i ? 'bg-brass-300' : 'bg-ink-700'} ${s.task ? 'ring-1 ring-brass-600/60' : ''}`} />)}</div>
               <CoachSays mood={mood} size={60}>
                 <Explained text={step.say} />
+                {step.moves && words && <span className="mt-2 block text-xs text-ink-400">In words: {lineToWords(parseLine(step.moves)).join(' · ')}</span>}
                 {task && <span className="mt-2 block font-semibold text-brass-300">Your move: {task.prompt}</span>}
               </CoachSays>
               {prev && (state === 'idle' || !task) && (

@@ -5,6 +5,7 @@ import { getSettings, saveSettings } from '../store/settings';
 import { sameGame } from '../services/importer';
 import { fetchNewGames, type SiteRatings, type SyncState } from './chesscom';
 import type { GameRecord } from '../analysis/types';
+import { analyzeSoon } from '../services/analysisQueue';
 
 export interface Visit {
   /** Start of the current visit. */
@@ -66,7 +67,7 @@ export function syncChessCom(usernameOverride?: string): Promise<GameRecord[]> {
       if (!s.aliases.map((a) => a.toLowerCase()).includes(username.toLowerCase())) await saveSettings({ aliases: [...s.aliases, username] });
       await kv.set('sync', { ...st, newestEnd: res.newestEnd, lastSyncAt: Date.now(), lastAdded: added.length, lastError: undefined } satisfies SyncState);
       set({ running: false, added: added.length, at: Date.now(), message: added.length ? `${added.length} new game${added.length === 1 ? '' : 's'} from Chess.com` : 'Up to date with Chess.com' });
-      if (added.length) (await import('../services/analysisQueue')).analyzeSoon();
+      if (added.length) analyzeSoon();
       return added;
     } catch (e) {
       const msg = (e as Error).message || 'Could not reach Chess.com.';

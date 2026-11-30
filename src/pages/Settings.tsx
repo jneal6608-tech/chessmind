@@ -6,6 +6,8 @@ import { exportAll, importAll, wipeAll } from '../store/db';
 import { download, exportPgn } from '../services/importer';
 import { setSound } from '../services/sound';
 import { Board } from '../ui/Board';
+import { syncChessCom, subscribeSync, type SyncStatus } from '../sync/session';
+import { setAnalysisFlavor, fullEngineAvailable } from '../engine/browser';
 
 export function SettingsPage() {
   const [data] = useAppData();
@@ -15,12 +17,30 @@ export function SettingsPage() {
   const [msg, setMsg] = useState('');
   const [wipe, setWipe] = useState(false);
   useEffect(() => { if (data && !s) setS(data.settings); }, [data]);
-  useEffect(() => { apiKey.get().then((k) => setHasKey(!!k)); }, []);
+  useEffect(() => { apiKey.get().then((k) => setHasKey(!!k)); fullEngineAvailable().then(setFull); return subscribeSync(setSyncSt); }, []);
+  const [full, setFull] = useState(false);
+  const [sync, setSyncSt] = useState<SyncStatus | null>(null);
   if (!s || !data) return <Page title="Settings"><Spinner /></Page>;
   const upd = async (p: Partial<Settings>) => { const n = await saveSettings(p); setS({ ...n }); if ('sound' in p) setSound(!!p.sound); };
   return (
     <Page title="Settings">
       <div className="grid gap-5 lg:grid-cols-2">
+        <Card title="Chess.com" className="lg:col-span-2 card-hi">
+          <div className="grid gap-4 md:grid-cols-[1fr_auto] items-end">
+            <label className="block"><span className="label">Chess.com username</span>
+              <input className="input mt-1" defaultValue={s.chesscomUser} placeholder="your username" autoCapitalize="none" autoCorrect="off" onBlur={(e) => { if (e.target.value.trim() !== s.chesscomUser) void upd({ chesscomUser: e.target.value.trim() }); }} />
+              <span className="text-xs text-ink-400">Public data only, no password. Every time you open ChessMind, games you played since your last visit are imported and analysed.</span></label>
+            <button className="btn btn-primary" disabled={!s.chesscomUser || sync?.running} onClick={() => syncChessCom()}>{sync?.running ? <><Spinner /> Syncing</> : 'Sync now'}</button>
+          </div>
+          <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brass-400" checked={s.autoSync} onChange={(e) => upd({ autoSync: e.target.checked })} />Sync automatically when the app opens</label>
+          {sync?.message && <p className={`mt-2 text-sm ${sync.error ? 'text-mistake' : 'text-ink-300'}`}>{sync.message}</p>}
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <label className="block"><span className="label">Target rating</span><input className="input mt-1 !w-32" inputMode="numeric" value={s.targetRating} onChange={(e) => upd({ targetRating: Number(e.target.value.replace(/\D/g, '')) || 2500 })} />
+              <span className="text-xs text-ink-400 block">Milestones on the way (1800, 2000, 2200) are shown on Today.</span></label>
+            <div><span className="label">Rate my skills against</span><div className="mt-1"><Segmented value={s.ratingPool} onChange={(v) => upd({ ratingPool: v })} options={[{ value: 'auto', label: 'Most played' }, { value: 'rapid', label: 'Rapid' }, { value: 'blitz', label: 'Blitz' }, { value: 'bullet', label: 'Bullet' }]} /></div>
+              <span className="text-xs text-ink-400">Your skill ratings are anchored to this Chess.com rating.</span></div>
+          </div>
+        </Card>
         <Card title="You">
           <div className="space-y-3">
             <label className="block"><span className="label">Display name</span><input className="input mt-1" value={s.playerName} onChange={(e) => upd({ playerName: e.target.value })} /></label>
@@ -48,6 +68,9 @@ export function SettingsPage() {
             <div><span className="label">Review depth</span><div className="mt-1"><Segmented value={String(s.analysisDepth)} onChange={(v) => upd({ analysisDepth: Number(v) })} options={[{ value: '10', label: 'Fast (10)' }, { value: '12', label: 'Standard (12)' }, { value: '14', label: 'Deep (14)' }, { value: '16', label: 'Deepest (16)' }]} /></div>
               <span className="text-xs text-ink-400">Higher depth is more reliable but slower, especially on Chromebooks. Changing it does not re-analyse old games.</span></div>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brass-400" checked={s.autoAnalyze} onChange={(e) => upd({ autoAnalyze: e.target.checked })} />Analyse games automatically when they finish</label>
+            <div><span className="label">Engine for game reviews</span><div className="mt-1"><Segmented value={s.engine} onChange={(v) => { if (v === 'full' && !full) return; void upd({ engine: v }); setAnalysisFlavor(v); }} options={[{ value: 'lite', label: 'Stockfish 19 lite' }, { value: 'full', label: full ? 'Stockfish 19 full' : 'Full (not installed)' }]} /></div>
+              <span className="text-xs text-ink-400">Chess.com's Game Review also runs on Stockfish. Lite (2 MB, smaller network) is right for phones; the full build (99 MB, full NNUE network) is stronger and suits laptops. {full ? 'Installed on this site.' : 'To add it, build with FULL_ENGINE=1 (see README).'}</span></div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brass-400" checked={s.voice} onChange={(e) => upd({ voice: e.target.checked })} />Voice coach: read review comments aloud</label>
           </div>
         </Card>
         <Card title="Claude coach (optional)">

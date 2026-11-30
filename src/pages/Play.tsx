@@ -22,9 +22,26 @@ import { analyzeCandidates, compareMoves, type Comparison } from '../coach/compa
 import { coachEngine } from '../engine/browser';
 import { WhyBetter } from '../ui/WhyBetter';
 import { Explained } from '../ui/Explained';
-import type { GameRecord } from '../analysis/types';
+import { MiniBoard } from '../ui/MiniBoard';
+import type { GameRecord, MoveClass } from '../analysis/types';
+import { useCoach } from '../services/coach';
+import { scoreOf, winPct } from '../engine/uci';
+import { classOf } from '../analysis/review';
+import { isBookPosition } from '../openings/identify';
+import { badgeFor } from '../ui/classes';
+import { biggestThreat } from '../coach/positional';
 
-interface Setup { levelId: string; personality: string; color: 'w' | 'b' | 'random'; tc: string; takebacks: boolean; masterMs: number }
+/** An opening line from a list of UCI moves (nemesis bots, repertoire holes). */
+function movesLine(csv: string, name?: string, color?: string): BookLine | undefined {
+  const uci = decodeURIComponent(csv).split(',').filter(Boolean);
+  const c = new Chess();
+  const san: string[] = [];
+  for (const u of uci) { const m = tryMove(c, u); if (!m) return undefined; san.push(m.san); }
+  return { id: 'moves-' + uci.join(''), name: name ? decodeURIComponent(name) : 'Your line', color: (color === 'b' ? 'b' : 'w'), uci, san, notes: {} };
+}
+function levelForElo(elo: number) { return LEVELS.reduce((a, b) => (Math.abs(b.elo - elo) < Math.abs(a.elo - elo) ? b : a)); }
+
+interface Setup { levelId: string; personality: string; color: 'w' | 'b' | 'random'; tc: string; takebacks: boolean; masterMs: number; coach?: boolean; blind?: 0 | 1 | 2 | 3 }
 interface Live {
   id: string;
   setup: Setup;
@@ -37,6 +54,10 @@ interface Live {
   takebacks: number;
   startedAt: number;
   over?: { result: GameRecord['result']; reason: string };
+  /** Rewind & replay / finish-what-you-started: the game starts from this position. */
+  startFen?: string;
+  /** Coach mode: feedback on your last move. */
+  feedback?: { ply: number; cls: MoveClass; san: string; bestSan: string; bestUci: string; text: string } | null;
   /** Opening-line practice: the bot plays these moves while you stay in the line. */
   book?: { lineId: string; name: string; uci: string[]; notes: Record<number, string>; deviated?: { ply: number; book: string; played: string } };
 }
@@ -47,10 +68,10 @@ const TCS: { id: string; label: string; base: number; inc: number }[] = [
   { id: '15+10', label: '15 | 10', base: 900000, inc: 10000 },
   { id: '30+0', label: '30 min', base: 1800000, inc: 0 },
 ];
-const DEFAULT_SETUP: Setup = { levelId: 'l4', personality: 'balanced', color: 'random', tc: '15+10', takebacks: true, masterMs: 1500 };
+const DEFAULT_SETUP: Setup = { levelId: 'l4', personality: 'balanced', color: 'random', tc: '15+10', takebacks: true, masterMs: 1500, coach: true, blind: 0 };
 
-function fenOf(moves: string[]) {
-  const c = new Chess();
+function fenOf(moves: string[], start?: string) {
+  const c = new Chess(start);
   for (const m of moves) tryMove(c, m);
   return c;
 }
@@ -61,7 +82,13 @@ const fmtClock = (ms: number) => {
 
 export function PlayPage({ route = [] }: { route?: string[] }) {
   const [data] = useAppData();
-  const bookLine: BookLine | undefined = route[0] === 'line' && route[1] && data ? findBookLine(route[1], data.repertoire) : undefined;
+  const bookLine: BookLine | undefined = route[0] === 'line' && route[1] && data ? findBookLine(route[1], data.repertoire)
+    : route[0] === 'moves' && route[1] ? movesLine(route[1], route[2], route[3]) : undefined;
+  // Rewind & replay: play on from a position of one of your games against a bot near your opponent's rating.
+  const fromFen = route[0] === 'from' && route[1] ? route[1] : undefined;
+  const fromElo = route[0] === 'from' && route[2] ? Number(route[2]) : undefined;
+  const fromColor = route[0] === 'from' ? (route[3] as Color | undefined) ?? (fromFen ? (fromFen.split(' ')[1] as Color) : undefined) : undefined;
+  const coachData = useCoach(data);
   const [why, setWhy] = useState<{ ply: number; c: Comparison } | null>(null);
   const [whyBusy, setWhyBusy] = useState(false);
   const [setup, setSetup] = useState<Setup>(DEFAULT_SETUP);
@@ -75,6 +102,10 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
   const [engineError, setEngineError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const token = useRef(0);
+  const [hint, setHint] = useState<{ from: string; to: string; color: 'green' | 'red' }[] | null>(null);
+  const [hintMsg, setHintMsg] = useState('');
+  const [peek, setPeek] = useState(false);
+  useEffect(() => { setHint(null); setHintMsg(''); }, [live?.moves.length]);
   const liveRef = useRef<Live | null>(null);
   liveRef.current = live;
 
@@ -82,9 +113,10 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
   useEffect(() => {
     (async () => {
       const s = await kv.get<Setup>('playSetup');
-      if (s) setSetup({ ...DEFAULT_SETUP, ...s });
+      if (s) setSetup({ ...DEFAULT_SETUP, ...s, ...(fromElo ? { levelId: levelForElo(fromElo).id } : {}) });
+      else if (fromElo) setSetup({ ...DEFAULT_SETUP, levelId: levelForElo(fromElo).id });
       const l = await kv.get<Live>('liveGame');
-      if (l && !l.over) setLive({ ...l, turnStart: Date.now() });
+      if (l && !l.over && !fromFen && !bookLine) setLive({ ...l, turnStart: Date.now() });
       setLoaded(true);
     })();
   }, []);
@@ -97,7 +129,7 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
     return recommendLevel(data.strength.rating, sc);
   }, [data]);
 
-  const chess = useMemo(() => fenOf(live?.moves ?? []), [live?.moves]);
+  const chess = useMemo(() => fenOf(live?.moves ?? [], live?.startFen), [live?.moves, live?.startFen]);
   const fen = chess.fen();
   const sans = useMemo(() => chess.history(), [chess]);
   const turn = chess.turn();
@@ -118,7 +150,7 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
   useEffect(() => {
     if (!live?.clock || live.over) return;
     if (remaining(turn) <= 0) {
-      const c = fenOf(live.moves);
+      const c = fenOf(live.moves, live.startFen);
       const winnerHasMaterial = c.board().flat().some((p) => p && p.color !== turn && p.type !== 'k');
       finish({ ...live }, winnerHasMaterial ? (turn === 'w' ? '0-1' : '1-0') : '1/2-1/2', winnerHasMaterial ? `${turn === live.userColor ? 'You' : 'The engine'} lost on time` : 'Time out vs insufficient material');
     }
@@ -127,7 +159,7 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
   function start() {
     const book = live?.book && !bookLine ? { ...live.book, deviated: undefined } : bookLine ? { lineId: bookLine.id, name: bookLine.name, uci: bookLine.uci, notes: bookLine.notes } : undefined;
     const lineColor = bookLine?.color ?? (live?.book ? live.userColor : undefined);
-    const userColor: Color = lineColor ?? (setup.color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : setup.color);
+    const userColor: Color = fromColor ?? lineColor ?? (setup.color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : setup.color);
     setWhy(null);
     const tc = TCS.find((t) => t.id === setup.tc)!;
     token.current++;
@@ -137,7 +169,7 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
     setFlipped(userColor === 'b');
     setLive({
       id: uid(), setup, userColor, moves: [], times: [], clock: tc.base ? { w: tc.base, b: tc.base } : null, inc: tc.inc,
-      turnStart: Date.now(), takebacks: 0, startedAt: Date.now(), book,
+      turnStart: Date.now(), takebacks: 0, startedAt: Date.now(), book: fromFen ? undefined : book, startFen: fromFen, feedback: null,
     });
     void kv.set('playSetup', setup);
     window.scrollTo({ top: 0 });
@@ -153,7 +185,7 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
   }
 
   function applyMove(l: Live, uci: string): Live | null {
-    const c = fenOf(l.moves);
+    const c = fenOf(l.moves, l.startFen);
     const mover = c.turn();
     const mv = tryMove(c, uci);
     if (!mv) return null;
@@ -177,7 +209,7 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
     if (l.moves.length < 2) return; // nothing worth saving
     const level = levelById(l.setup.levelId);
     const pers = PERSONALITIES.find((p) => p.id === l.setup.personality)!;
-    const c = fenOf(l.moves);
+    const c = fenOf(l.moves, l.startFen);
     const settings = data?.settings;
     const userName = settings?.playerName || 'You';
     const oppName = `ChessMind ${level.name}${pers.id !== 'balanced' ? ` (${pers.name})` : ''}`;
@@ -185,10 +217,10 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
       'White', l.userColor === 'w' ? userName : oppName, 'Black', l.userColor === 'b' ? userName : oppName, 'Result', result,
       'TimeControl', l.setup.tc === 'none' ? '-' : `${TCS.find((t) => t.id === l.setup.tc)!.base / 1000}+${l.inc / 1000}`, 'Termination', reason);
     const rec: GameRecord = {
-      id: l.id, date: l.startedAt, source: 'play', pgn: c.pgn(), moves: l.moves, sans: c.history(), times: l.times,
+      id: l.id, date: l.startedAt, source: 'play', pgn: c.pgn(), moves: l.moves, sans: c.history(), times: l.times, startFen: l.startFen,
       userColor: l.userColor, result, termination: reason,
       opponent: { kind: 'ai', name: oppName, levelId: level.id, personality: pers.id, elo: level.elo },
-      timeControl: l.setup.tc, opening: identifyOpening(l.moves), takebacks: l.takebacks,
+      timeControl: l.setup.tc, opening: l.startFen ? undefined : identifyOpening(l.moves), takebacks: l.takebacks,
       book: l.book ? { lineId: l.book.lineId, name: l.book.name, plies: l.book.uci.length, deviated: l.book.deviated } : undefined,
     };
     await games.put(rec);
@@ -231,16 +263,40 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
     const ply = live.moves.length;
     if (live.book && !live.book.deviated && ply < live.book.uci.length && uci !== live.book.uci[ply])
       base = { ...live, book: { ...live.book, deviated: { ply, book: live.book.uci[ply], played: uci } } };
+    const fenBefore = fen;
     const next = applyMove(base, uci);
-    if (next) setLive(next);
+    if (next) { setLive({ ...next, feedback: null }); if (live.setup.coach) void coachFeedback(fenBefore, uci, ply, next.id); }
     else if (base !== live) setLive((l) => (l ? { ...l, book: base.book } : l));
+  }
+  /** Coach mode: grade the move you just played, like a live game review. */
+  async function coachFeedback(fenBefore: string, uci: string, ply: number, id: string) {
+    try {
+      const b = await coachEngine.analyze(fenBefore, { depth: 11, multipv: 2 });
+      const best = b.lines[0];
+      const after = new Chess(fenBefore); const mv = tryMove(after, uci);
+      if (!mv || !best) return;
+      const a = after.isGameOver() ? null : await coachEngine.analyze(after.fen(), { depth: 11 });
+      const bestCp = scoreOf(best);
+      const mine = a ? -scoreOf(a.lines[0]) : after.isCheckmate() ? 10000 : 0;
+      const bestPlayed = best.pv[0] === uci;
+      const winLoss = bestPlayed ? 0 : Math.max(0, winPct(bestCp) - winPct(mine));
+      const second = b.lines[1];
+      const cls = classOf(winLoss, { book: isBookPosition(after.fen()), forced: new Chess(fenBefore).moves().length === 1, bestPlayed, missed: false, nearBest: !!second && second.pv[0] === uci && winPct(bestCp) - winPct(scoreOf(second)) < 2,
+        onlyMove: bestPlayed && !!second && winPct(bestCp) - winPct(scoreOf(second)) >= 15 && winPct(bestCp) > 15 && winPct(bestCp) < 90 });
+      const bestSan = new Chess(fenBefore).move({ from: best.pv[0].slice(0, 2), to: best.pv[0].slice(2, 4), promotion: (best.pv[0][4] ?? undefined) as 'q' | undefined }).san;
+      const reply = a?.lines[0]?.pv[0];
+      const replySan = reply ? new Chess(after.fen()).move({ from: reply.slice(0, 2), to: reply.slice(2, 4), promotion: (reply[4] ?? undefined) as 'q' | undefined }).san : '';
+      const text = ['blunder', 'mistake'].includes(cls) ? `${mv.san} is ${cls === 'blunder' ? 'a blunder' : 'a mistake'}.${replySan ? ` They can answer ${replySan}.` : ''} ${bestSan} was better.` : cls === 'inaccuracy' ? `${mv.san} is an inaccuracy; ${bestSan} was more precise.` : cls === 'great' ? `${mv.san}: great move, the only good one!` : cls === 'best' ? `${mv.san} is the best move.` : cls === 'book' ? `${mv.san}: book move.` : `${mv.san} is ${cls}.`;
+      setLive((l) => (l && l.id === id && l.moves.length > ply ? { ...l, feedback: { ply, cls, san: mv.san, bestSan, bestUci: best.pv[0], text } } : l));
+      if (['blunder', 'mistake'].includes(cls)) playSound('bad');
+    } catch { /* engine busy */ }
   }
   async function explainDeviation() {
     const d = live?.book?.deviated;
     if (!live || !d) return;
     setWhyBusy(true);
     try {
-      const f = fenOf(live.moves.slice(0, d.ply)).fen();
+      const f = fenOf(live.moves.slice(0, d.ply), live.startFen).fen();
       const cands = await analyzeCandidates(coachEngine, f, [d.book, d.played], 14);
       const b = cands.find((x) => x.uci === d.book), m = cands.find((x) => x.uci === d.played);
       if (b && m) setWhy({ ply: d.ply, c: compareMoves(f, b, m) });
@@ -255,7 +311,8 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
     // Remove the engine reply (if it has moved) and the user's last move.
     const n = live.moves.length;
     const back = turn === live.userColor ? 2 : 1;
-    const keep = Math.max(live.userColor === 'b' ? 1 : 0, n - back);
+    const firstMover = live.startFen ? new Chess(live.startFen).turn() : 'w';
+    const keep = Math.max(firstMover === live.userColor ? 0 : 1, n - back);
     if (keep >= n) return;
     const book = live.book && live.book.deviated && live.book.deviated.ply >= keep ? { ...live.book, deviated: undefined } : live.book;
     if (book !== live.book) setWhy(null);
@@ -273,7 +330,7 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
     }).catch(() => undefined);
   }
 
-  const shownFen = viewPly === null ? fen : fenOf(live!.moves.slice(0, viewPly + 1)).fen();
+  const shownFen = viewPly === null ? fen : fenOf(live!.moves.slice(0, viewPly + 1), live!.startFen).fen();
   const lastIdx = viewPly ?? (live ? live.moves.length - 1 : -1);
   const last = live && lastIdx >= 0 ? live.moves[lastIdx] : undefined;
   const orientation = flipped ? 'black' : 'white';
@@ -305,6 +362,23 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
   if (!live) {
     return (
       <Page title={bookLine ? 'Play the line' : 'Play'} subtitle={bookLine ? 'The bot plays the opening line with you, then the game goes on as a real game. Afterwards the review shows where it went wrong.' : 'Play a serious game against a Stockfish-powered opponent. Every finished game is analysed and feeds your training plan.'}>
+        {fromFen && (
+          <Card className="mb-5 card-hi !border-brass-600/60">
+            <div className="font-semibold">⟲ Rewind &amp; replay</div>
+            <p className="mt-1 text-sm text-ink-300">The game restarts from the position where it went wrong in your game{fromElo ? `, against a bot near your opponent's rating (~${fromElo})` : ''}. Play the better move this time and win it.</p>
+            <div className="mt-3 w-40"><MiniBoard fen={decodeURIComponent(fromFen)} coords={false} orientation={fromColor === 'b' ? 'black' : 'white'} /></div>
+          </Card>
+        )}
+        {!fromFen && !bookLine && coachData && (coachData.holes.some((h) => h.kind === 'bad_score') || coachData.skills.lines.some((l) => l.samples >= 3)) && (
+          <Card className="mb-5" title="Nemesis bots" right={<span className="text-xs text-ink-400">the openings that beat you most</span>}>
+            <div className="flex flex-wrap gap-2">
+              {coachData.holes.filter((h) => h.kind === 'bad_score').slice(0, 4).map((h) => (
+                <button key={h.path.join()} className="btn btn-sm" onClick={() => go(`play/moves/${encodeURIComponent(h.uciPath.join(','))}/${encodeURIComponent(h.path.slice(-3).join(' '))}/${h.color}`)}>{h.color === 'w' ? '♔' : '♚'} {h.path.join(' ')} <span className="text-ink-400">({Math.round(h.games)} games)</span></button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-ink-400">The bot steers into the exact line where you score worst, then plays on. Coach mode shows where you go wrong.</p>
+          </Card>
+        )}
         {bookLine && (
           <Card className="mb-5 card-hi">
             <div className="font-semibold">{bookLine.name} <span className="text-ink-400 text-sm">as {bookLine.color === 'w' ? 'White' : 'Black'}</span></div>
@@ -354,6 +428,12 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
                   <input type="checkbox" checked={setup.takebacks} onChange={(e) => setSetup({ ...setup, takebacks: e.target.checked })} className="accent-brass-400" />
                   Allow takebacks <span className="text-ink-400 text-xs">(takebacks reduce how much a win counts toward your estimate)</span>
                 </label>
+                <label className="flex items-center gap-2 text-sm text-ink-200">
+                  <input type="checkbox" checked={!!setup.coach} onChange={(e) => setSetup({ ...setup, coach: e.target.checked })} className="accent-brass-400" />
+                  Coach mode <span className="text-ink-400 text-xs">(every move graded as you play, hints, retry your mistakes)</span>
+                </label>
+                <div><div className="label mb-2">Blindfold</div>
+                  <Segmented value={String(setup.blind ?? 0)} onChange={(v) => setSetup({ ...setup, blind: Number(v) as 0 | 1 | 2 | 3 })} options={[{ value: '0', label: 'Off' }, { value: '1', label: 'Ghost' }, { value: '2', label: 'Kings only' }, { value: '3', label: 'Blind' }]} /></div>
                 <button className="btn btn-primary w-full py-3 text-base" onClick={start}>Start game</button>
               </div>
             </Card>
@@ -369,7 +449,9 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
         <div className="mx-auto w-full max-w-[min(100%,calc(100vh-170px))]">
           <PlayerRow c={top} />
           <Board fen={shownFen} orientation={orientation} movable={userTurn && viewPly === null ? (live.userColor === 'w' ? 'white' : 'black') : 'none'}
-            onMove={userMove} lastMove={last ? [last.slice(0, 2), last.slice(2, 4)] : undefined}
+            onMove={userMove} lastMove={last ? [last.slice(0, 2), last.slice(2, 4)] : undefined} blind={peek || live.over ? 0 : live.setup.blind}
+            badge={live.feedback && viewPly === null && live.moves[live.feedback.ply] ? badgeFor(live.moves[live.feedback.ply].slice(2, 4), live.feedback.cls) : undefined}
+            arrows={hint ? hint : undefined}
             theme={data?.settings.boardTheme} coords={data?.settings.showCoords} animation={data?.settings.animation} />
           <PlayerRow c={bottom} />
         </div>
@@ -386,6 +468,23 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
             {engineError && <p className="mt-2 text-sm text-blunder">{engineError}</p>}
           </Card>
           {live.book && <BookPanel live={live} why={why} whyBusy={whyBusy} onWhy={explainDeviation} />}
+          {live.setup.coach && !live.over && (
+            <Card>
+              <div className="flex items-center justify-between"><span className="label">Coach mode</span>
+                <span className="flex gap-1">
+                  <button className="btn btn-sm" disabled={!userTurn} onClick={() => { const t = biggestThreat(fen, live.userColor === 'w' ? 'b' : 'w'); setHint(t ? [{ from: t.uci.slice(0, 2), to: t.uci.slice(2, 4), color: 'red' }] : []); setHintMsg(t ? `Their threat: ${t.san}.` : 'No direct threat: improve your worst piece or make a plan.'); }}>Threat?</button>
+                  <button className="btn btn-sm" disabled={!userTurn} onClick={async () => { const r = await coachEngine.analyze(fen, { depth: 12 }); const u = r.lines[0]?.pv[0]; if (u) { setHint([{ from: u.slice(0, 2), to: u.slice(2, 4), color: 'green' }]); setHintMsg('The engine\'s move (counts as a hint).'); setLive((l) => (l ? { ...l, takebacks: l.takebacks + 1 } : l)); } }}>Hint</button>
+                  {live.setup.blind ? <button className="btn btn-sm" onMouseDown={() => setPeek(true)} onMouseUp={() => setPeek(false)} onTouchStart={() => setPeek(true)} onTouchEnd={() => setPeek(false)}>Peek</button> : null}
+                </span></div>
+              {hintMsg && <p className="mt-1 text-xs text-ink-300">{hintMsg}</p>}
+              {live.feedback ? (
+                <div className="mt-2 text-sm">
+                  <p><span className={`font-bold cls-${live.feedback.cls}`}>{live.feedback.text}</span></p>
+                  {['blunder', 'mistake', 'inaccuracy'].includes(live.feedback.cls) && live.setup.takebacks && <button className="btn btn-sm mt-2" onClick={() => { takeback(); setHint([{ from: live.feedback!.bestUci.slice(0, 2), to: live.feedback!.bestUci.slice(2, 4), color: 'green' }]); }}>↻ Retry this move</button>}
+                </div>
+              ) : <p className="mt-2 text-xs text-ink-400">{userTurn ? 'Your move: I\'ll grade it as soon as you play.' : 'Checking…'}</p>}
+            </Card>
+          )}
           <Card className="!p-2">
             <div className="h-[130px] sm:h-[220px] lg:h-[320px]">
               <MoveList sans={sans} current={viewPly ?? sans.length - 1} onSelect={(i) => setViewPly(i === sans.length - 1 ? null : i)} />

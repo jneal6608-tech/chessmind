@@ -4,7 +4,11 @@ import { Explained } from '../ui/Explained';
 import { useEffect, useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Board } from '../ui/Board';
+import { Solver } from '../ui/Solver';
 import { Page, Card, Empty, Spinner, Segmented, Modal, ResultBadge } from '../ui/common';
+import { useCoach, type CoachState } from '../services/coach';
+import { MiniBoard } from '../ui/MiniBoard';
+import type { TreeNode } from '../analysis/repertoire';
 import { useAppData, type AppData } from '../services/data';
 import { COURSES, type Course } from '../data/repertoire';
 import { repertoire as REP, attempts, srs, type RepertoireLine } from '../store/db';
@@ -56,11 +60,13 @@ export function OpeningsPage({ route }: { route: string[] }) {
   if (route[0] === 'course' && route[1]) return <CourseView data={data} id={route[1]} />;
   if (route[0] === 'practice' && route[1]) return <PracticeView data={data} lineId={route[1]} />;
   if (route[0] === 'learn' && route[1]) return <LearnView key={route[1]} data={data} lineId={route[1]} />;
-  return <OpeningsHome data={data} />;
+  if (route[0] === 'hole' && route[1] && route[2] !== undefined) return <HoleDrill key={route[2]} data={data} color={route[1] as 'w' | 'b'} uci={decodeURIComponent(route[2])} />;
+  return <OpeningsHome data={data} initial={route[0] === 'mine' ? 'yours' : route[0] === 'courses' ? 'courses' : undefined} />;
 }
 
-function OpeningsHome({ data }: { data: AppData }) {
-  const [tab, setTab] = useState<'courses' | 'mine' | 'stats'>('courses');
+function OpeningsHome({ data, initial }: { data: AppData; initial?: 'yours' | 'courses' }) {
+  const [tab, setTab] = useState<'foryou' | 'yours' | 'courses' | 'mine' | 'stats'>(initial ?? 'foryou');
+  const coach = useCoach(data);
   const [builder, setBuilder] = useState(false);
   const recs = recommendCourses(data);
   const perf = useMemo(() => openingPerformance(data), [data]);
@@ -71,10 +77,12 @@ function OpeningsHome({ data }: { data: AppData }) {
   return (
     <Page title="Openings" subtitle="Learn a small repertoire by its ideas, practise it until it is automatic, and see how each opening actually works out in your games."
       actions={<button className="btn" onClick={() => setBuilder(true)}>+ Add a line</button>}>
-      <div className="mb-4"><Segmented value={tab} onChange={setTab} options={[{ value: 'courses', label: 'Courses' }, { value: 'mine', label: 'My repertoire' }, { value: 'stats', label: 'Performance' }]} /></div>
+      <div className="mb-4"><Segmented value={tab} onChange={setTab} options={[{ value: 'foryou', label: 'For you' }, { value: 'yours', label: 'Your lines' }, { value: 'courses', label: 'Courses' }, { value: 'mine', label: 'My repertoire' }, { value: 'stats', label: 'Performance' }]} /></div>
+      {tab === 'foryou' && coach && <ForYou c={coach} />}
+      {tab === 'yours' && coach && <YourLines c={coach} theme={data.settings.boardTheme} />}
       {tab === 'courses' && (
         <>
-          <Card className="mb-5 card-hi" title="Recommended for you">
+          <Card className="mb-5 card-hi" title="Quick picks">
             <div className="grid gap-3 md:grid-cols-3">
               {recs.map((r) => { const c = COURSES.find((x) => x.id === r.id)!; return (
                 <a key={r.id} href={`#/openings/course/${c.id}`} className="rounded-xl border border-brass-600/50 bg-brass-500/5 p-3 hover:border-brass-400">
@@ -470,6 +478,132 @@ function LearnView({ data, lineId }: { data: AppData; lineId: string }) {
             )}
           </Card>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- For you
+const REC_TITLE: Record<string, [string, string]> = {
+  fix: ['Fix or replace', 'Openings you play that cost you points, with what to do about them.'],
+  keep: ['Keep playing', 'Your best openings: they work for you.'],
+  fit: ['Fits your style', 'New openings that match how you already play.'],
+  stretch: ['Stretch picks', 'Outside your usual style, but your strengths say you would handle them well.'],
+};
+function ForYou({ c }: { c: CoachState }) {
+  const groups = (['fix', 'keep', 'fit', 'stretch'] as const).map((k) => ({ k, list: c.recs.filter((r) => r.kind === k) })).filter((g) => g.list.length);
+  if (!groups.length) return <Empty>Recommendations appear once a few of your games are analysed.</Empty>;
+  return (
+    <div className="space-y-5 mb-6">
+      <p className="text-sm text-ink-300">Your style: <b className="text-ink-100">{c.style.mirror?.archetype.name ?? 'still forming'}</b>{c.style.sharpEdge !== null ? ` · ${c.style.sharpEdge >= 40 ? 'stronger in sharp positions' : c.style.sharpEdge <= -40 ? 'stronger in quiet positions' : 'balanced between sharp and quiet'}` : ''}.</p>
+      {groups.map((g) => (
+        <section key={g.k}>
+          <h2 className="h-display text-lg">{REC_TITLE[g.k][0]}</h2>
+          <p className="text-xs text-ink-400 mb-2">{REC_TITLE[g.k][1]}</p>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {g.list.map((r) => {
+              const course = COURSES.find((x) => x.id === r.courseId);
+              return (
+                <div key={r.kind + r.name + r.color} className={`rounded-xl border p-3.5 ${g.k === 'fix' ? 'border-blunder/40 bg-blunder/5' : g.k === 'keep' ? 'border-good/40 bg-good/5' : g.k === 'stretch' ? 'border-great/40 bg-great/5' : 'border-brass-600/50 bg-brass-500/5'}`}>
+                  <div className="flex items-baseline justify-between gap-2"><span className="font-semibold">{r.name}</span><span className="chip">{r.color === 'w' ? 'White' : 'Black'}{r.rating ? ` · ${r.rating}` : ''}</span></div>
+                  <p className="mt-1 text-xs text-ink-300 leading-relaxed"><Explained text={r.why} /></p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {course && <a className="btn btn-sm btn-primary" href={`#/openings/course/${course.id}`}>Open course</a>}
+                    {course && <a className="btn btn-sm" href={`#/play/line/${course.lines[0].id}`}>Play it vs a bot</a>}
+                    {g.k === 'fix' && <button className="btn btn-sm" onClick={() => go('openings/mine')}>See where it goes wrong</button>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Your lines (tree from your games)
+function YourLines({ c, theme }: { c: CoachState; theme: string }) {
+  const [color, setColor] = useState<'w' | 'b'>('w');
+  const [path, setPath] = useState<string[]>([]);
+  const root = c.trees[color];
+  let node: TreeNode = root;
+  for (const s of path) node = node.children.find((x) => x.path[x.path.length - 1] === s) ?? node;
+  const holes = c.holes.filter((h) => h.color === color);
+  const lines = c.skills.lines.filter((l) => l.color === color);
+  const A = c.skills.anchor.rating;
+  if (!root.games) return <div className="mb-6"><Segmented value={color} onChange={(v) => { setColor(v); setPath([]); }} options={[{ value: 'w', label: 'As White' }, { value: 'b', label: 'As Black' }]} /><div className="mt-4"><Empty>No games as {color === 'w' ? 'White' : 'Black'} yet.</Empty></div></div>;
+  const myTurn = (path.length % 2 === 0) === (color === 'w');
+  return (
+    <div className="mb-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented value={color} onChange={(v) => { setColor(v); setPath([]); }} options={[{ value: 'w', label: 'As White' }, { value: 'b', label: 'As Black' }]} />
+          <div className="flex flex-wrap items-center gap-1 text-sm font-mono">
+            <button className="chip" onClick={() => setPath([])}>start</button>
+            {path.map((s, i) => <button key={i} className="chip" onClick={() => setPath(path.slice(0, i + 1))}>{i % 2 === 0 ? `${i / 2 + 1}.` : ''}{s}</button>)}
+          </div>
+        </div>
+        <Card title={node.name ?? (path.length ? path.join(' ') : 'Starting position')} right={<span className="text-xs text-ink-400">{node.games} games · {Math.round(node.score * 100)}%</span>}>
+          <div className="grid gap-4 sm:grid-cols-[220px_1fr]">
+            <MiniBoard fen={node.fen || undefined} orientation={color === 'w' ? 'white' : 'black'} theme={theme} coords={false} />
+            <div>
+              <div className="label mb-1">{myTurn ? 'Your moves here' : 'What your opponents play'}</div>
+              <div className="divide-y divide-ink-800">
+                {node.children.map((ch) => {
+                  const san = ch.path[ch.path.length - 1];
+                  const ym = node.yourMoves[san];
+                  const loss = ym ? ym.loss / ym.n : 0;
+                  return (
+                    <button key={san} onClick={() => setPath(ch.path)} className="w-full flex items-center justify-between gap-2 py-1.5 text-left hover:bg-ink-800/60 rounded px-1">
+                      <span className="font-mono font-semibold">{san}</span>
+                      <span className="flex-1 mx-2 h-1.5 rounded-full bg-ink-700 overflow-hidden"><span className="block h-full bg-brass-400" style={{ width: `${(ch.games / Math.max(1, node.games)) * 100}%` }} /></span>
+                      <span className="text-xs tabular-nums text-ink-300 w-28 text-right">{ch.games}× · {Math.round(ch.score * 100)}%{myTurn && ym && loss >= 5 ? <span className="text-blunder"> · −{loss.toFixed(0)}%</span> : ''}</span>
+                    </button>
+                  );
+                })}
+                {!node.children.length && <p className="text-xs text-ink-500 py-2">End of your games' opening phase here.</p>}
+              </div>
+              {path.length > 0 && <a className="btn btn-sm mt-3" href={`#/play/moves/${encodeURIComponent(node.uciPath.join(','))}/${encodeURIComponent(path.slice(-3).join(' '))}/${color}`}>Play from here vs a bot</a>}
+            </div>
+          </div>
+        </Card>
+      </div>
+      <div className="space-y-4">
+        <Card title="Holes to fix">
+          {holes.length ? <ul className="space-y-2">{holes.slice(0, 8).map((h) => (
+            <li key={h.kind + h.path.join()} className="text-sm"><Explained text={h.text} /> <button className="text-brass-300 text-xs ml-1" onClick={() => go(`openings/hole/${h.color}/${encodeURIComponent(h.uciPath.join(','))}`)}>drill →</button></li>
+          ))}</ul> : <p className="text-sm text-ink-400">No holes found as {color === 'w' ? 'White' : 'Black'}.</p>}
+        </Card>
+        <Card title="Your lines, rated">
+          <div className="divide-y divide-ink-800">{lines.slice(0, 15).map((l) => (
+            <div key={l.key} className="flex items-center justify-between gap-2 py-1.5 text-sm"><span className="truncate">{l.label}</span><span className="flex items-center gap-2 shrink-0"><span className="text-[11px] text-ink-500">{l.samples}g · {Math.round((l.score ?? 0) * 100)}%</span><span className={`tabular-nums font-semibold ${l.rating! >= A + 40 ? 'text-good' : l.rating! <= A - 40 ? 'text-blunder' : ''}`}>{l.rating}</span></span></div>
+          ))}</div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+/** Drill a repertoire hole: the position from your games, find the right move. */
+function HoleDrill({ data, color, uci }: { data: AppData; color: 'w' | 'b'; uci: string }) {
+  const coach = useCoach(data);
+  const ucis = uci.split(',').filter(Boolean);
+  const fen = useMemo(() => { const c = new Chess(); for (const u of ucis) tryMove(c, u); return c.fen(); }, [uci]);
+  const hole = coach?.holes.find((h) => h.color === color && h.uciPath.join(',') === uci);
+  const fixUci = useMemo(() => { if (!hole?.fix) return null; try { return new Chess(fen).move(hole.fix).lan; } catch { return null; } }, [hole?.fix, fen]);
+  const myTurn = new Chess(fen).turn() === color;
+  const san = useMemo(() => { const c = new Chess(); return ucis.map((u) => tryMove(c, u)?.san ?? u); }, [uci]);
+  return (
+    <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-6 py-3 sm:py-6 fade-in">
+      <a href="#/openings/mine" className="text-xs text-ink-400">← Your lines</a>
+      <h1 className="h-display text-xl sm:text-2xl">Repertoire hole</h1>
+      <p className="text-sm text-ink-300 font-mono">{san.map((s, i) => `${i % 2 === 0 ? `${i / 2 + 1}.` : ''}${s}`).join(' ')}</p>
+      {hole && <p className="mt-1 text-sm text-ink-200 max-w-3xl"><Explained text={hole.text} /></p>}
+      <div className="mt-3">
+        {myTurn && fixUci ? <Solver ex={{ id: `hole-${color}-${uci}`, source: 'game', kind: 'opening', theme: 'opening', fen, solution: [fixUci], rating: 1200, phase: 'opening', prompt: 'This position comes up in your games. Find the move to play here.', explanation: hole?.text ?? '', goal: 'best', tolerance: 4, title: 'Repertoire hole' }} mode="opening" />
+          : <Card><p className="text-sm">This is a line where your results are poor. Play it out against a bot that steers into it, with Coach mode on, and review the game afterwards.</p>
+            <a className="btn btn-primary mt-3" href={`#/play/moves/${encodeURIComponent(uci)}/${encodeURIComponent(san.slice(-3).join(' '))}/${color}`}>Play this line vs a bot</a></Card>}
       </div>
     </div>
   );
