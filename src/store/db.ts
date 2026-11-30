@@ -84,6 +84,8 @@ export const games = {
   all: async () => (await (await db()).getAllFromIndex('games', 'date')),
   get: async (id: string) => (await db()).get('games', id),
   put: async (g: GameRecord) => { await (await db()).put('games', g); notify(); },
+  /** Many games in one transaction, one change notification. */
+  putMany: async (gs: GameRecord[]) => { const tx = (await db()).transaction('games', 'readwrite'); for (const g of gs) tx.store.put(g); await tx.done; notify(); },
   del: async (id: string) => { await (await db()).delete('games', id); notify(); },
 };
 export const exercises = {

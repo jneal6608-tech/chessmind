@@ -20,6 +20,9 @@ const AXIS = { stroke: '#6b7385', fontSize: 11, tickLine: false, axisLine: false
 const GRID = <CartesianGrid stroke="#252932" vertical={false} />;
 const TT = { contentStyle: { background: '#16181d', border: '1px solid #333845', borderRadius: 8, fontSize: 12, color: '#e7e4dc' }, cursor: { stroke: '#4a5060' } };
 
+/** One line per site and time class: synced Chess.com rapid and blitz ratings must not share a line. */
+const lineOf = (r: { platform: string; timeControl: string }) => (r.platform === 'Chess.com' && /^(rapid|blitz|bullet|daily)$/.test(r.timeControl) ? `Chess.com ${r.timeControl}` : r.platform);
+
 export function StatsPage() {
   const [data] = useAppData();
   if (!data) return <Page title="Statistics"><Spinner /></Page>;
@@ -36,8 +39,8 @@ function Stats({ data }: { data: AppData }) {
   const rolling = series.map((s, i) => { const w = series.slice(Math.max(0, i - 4), i + 1); return { ...s, accAvg: Math.round(w.reduce((a, x) => a + x.acc, 0) / w.length) }; });
   const strength = data.strength.history.map((h) => ({ t: h.date, label: fmtDate(h.date), estimate: h.rating }));
   const ext = data.ratings;
-  const strengthChart = [...strength.map((s) => ({ t: s.t, label: s.label, estimate: s.estimate } as Record<string, number | string>)), ...ext.map((r) => ({ t: r.date, label: fmtDate(r.date), [r.platform]: r.rating } as Record<string, number | string>))].sort((a, b) => Number(a.t) - Number(b.t));
-  const platforms = [...new Set(ext.map((r) => r.platform))].slice(0, 3);
+  const strengthChart = [...strength.map((s) => ({ t: s.t, label: s.label, estimate: s.estimate } as Record<string, number | string>)), ...ext.map((r) => ({ t: r.date, label: fmtDate(r.date), [lineOf(r)]: r.rating } as Record<string, number | string>))].sort((a, b) => Number(a.t) - Number(b.t));
+  const platforms = [...new Set(ext.map(lineOf))].slice(0, 3);
   const wdl = data.games.reduce((a, g) => { const r = resultFor(g.result, g.userColor); if (r !== 'none') a[r]++; return a; }, { win: 0, draw: 0, loss: 0 });
   const total = wdl.win + wdl.draw + wdl.loss;
   const byLevel = LEVELS.map((l) => {

@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Page, Empty, Spinner, ResultBadge, fmtDate, Modal, Segmented } from '../ui/common';
 import { useAppData } from '../services/data';
-import { subscribeQueue, analyzeSoon, type QueueStatus } from '../services/analysisQueue';
+import { subscribeQueue, analyzeSoon, etaText, type QueueStatus } from '../services/analysisQueue';
 import { games as G } from '../store/db';
 import { saveSettings } from '../store/settings';
 import { splitPgn, parseGame, fetchLichess, exportPgn, download, sameGame } from '../services/importer';
@@ -40,7 +40,7 @@ export function GamesPage() {
         <button className="btn" disabled={!data.games.length} onClick={() => download(`chessmind-games-${new Date().toISOString().slice(0, 10)}.pgn`, exportPgn(data.games))}>Export PGN</button>
       </>}>
       {sync?.message && !sync.running && <div className={`mb-3 text-sm ${sync.error ? 'text-mistake' : 'text-ink-300'}`}>{sync.message}</div>}
-      {q?.gameId && <div className="mb-4 card p-3 flex items-center gap-3 text-sm"><Spinner /> Analysing ({q.done}/{q.total} positions){q.pending > 1 ? ` · ${q.pending - 1} more queued` : ''}</div>}
+      {q?.gameId && <div className="mb-4 card p-3 flex items-center gap-3 text-sm"><Spinner /> {q.paused ? 'Analysis paused while you play.' : <>Analysing ({q.done}/{q.total} positions){q.pending > 1 ? ` · ${q.pending - 1} more queued` : ''}{etaText(q.etaMs) ? ` · ${etaText(q.etaMs)}` : ''}</>}</div>}
       {q?.error && <div className="mb-4 card p-3 text-sm text-blunder">{q.error} <button className="btn btn-sm ml-2" onClick={() => analyzeSoon()}>Retry</button></div>}
       <div className="mb-3 flex flex-wrap gap-2">
         <Segmented value={tc} onChange={setTc} options={[{ value: 'all', label: 'All' }, ...classes.map((c) => ({ value: c, label: c[0].toUpperCase() + c.slice(1) }))]} />

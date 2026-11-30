@@ -10,7 +10,7 @@ import { playEngine } from '../engine/browser';
 import { EngineCancelled } from '../engine/uci';
 import { games, kv } from '../store/db';
 import { useAppData } from '../services/data';
-import { analyzeSoon } from '../services/analysisQueue';
+import { analyzeSoon, setAnalysisPaused } from '../services/analysisQueue';
 import { playSound } from '../services/sound';
 import { tryMove, uid, START_FEN, opp } from '../chess/util';
 import { identifyOpening } from '../openings/identify';
@@ -121,6 +121,8 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
     })();
   }, []);
   useEffect(() => { if (loaded) void kv.set('liveGame', live && !live.over ? live : null); }, [live, loaded]);
+  // Background game analysis waits while you play, so the engine answers quickly (matters on phones).
+  useEffect(() => { setAnalysisPaused(!!live && !live.over); return () => setAnalysisPaused(false); }, [!!live, live?.over]);
 
   const rec = useMemo(() => {
     if (!data) return null;

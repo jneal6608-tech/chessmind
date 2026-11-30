@@ -86,6 +86,7 @@ export function ExamPage() {
             {SECTIONS.map((s) => { const p = perf(cur, s.key); const prev = months.filter((m) => m.month !== month).pop(); const pp = prev ? perf(prev, s.key) : null; return (
               <div key={s.key} className="rounded-lg bg-ink-900 p-3"><div className="label !text-[10px]">{s.label}</div><div className="text-xl font-semibold tabular-nums">{p ?? '—'}</div><div className="text-[11px] text-ink-400">{cur.items.filter((x) => x.section === s.key && x.ok).length}/{s.n}{pp && p ? ` · ${p - pp >= 0 ? '+' : ''}${p - pp} vs last` : ''}</div></div>); })}
           </div>
+          {cur.items.some((x) => !x.ok) && <div className="mt-3"><div className="label mb-1">Missed: learn them now</div><div className="flex flex-wrap gap-1.5">{cur.items.filter((x) => !x.ok).map((x) => <a key={x.id} className="chip hover:border-brass-500" href={`#/training/solve/${x.id}`}>{SECTIONS.find((s) => s.key === x.section)?.label} · {x.rating}</a>)}</div></div>}
           <p className="mt-3 text-sm text-ink-300">Exam performance: <b>{perf(cur)}</b>. Next exam: {new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}.</p>
         </Card>
       )}

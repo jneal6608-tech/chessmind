@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Page, Card, Segmented, Modal, Spinner } from '../ui/common';
 import { useAppData } from '../services/data';
 import { saveSettings, apiKey, clearSettingsCache, type Settings } from '../store/settings';
-import { exportAll, importAll, wipeAll } from '../store/db';
+import { exportAll, importAll, wipeAll, kv } from '../store/db';
+import { reanalyzeAll } from '../services/analysisQueue';
 import { download, exportPgn } from '../services/importer';
 import { setSound } from '../services/sound';
 import { Board } from '../ui/Board';
@@ -70,6 +71,8 @@ export function SettingsPage() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brass-400" checked={s.autoAnalyze} onChange={(e) => upd({ autoAnalyze: e.target.checked })} />Analyse games automatically when they finish</label>
             <div><span className="label">Engine for game reviews</span><div className="mt-1"><Segmented value={s.engine} onChange={(v) => { if (v === 'full' && !full) return; void upd({ engine: v }); setAnalysisFlavor(v); }} options={[{ value: 'lite', label: 'Stockfish 19 lite' }, { value: 'full', label: full ? 'Stockfish 19 full' : 'Full (not installed)' }]} /></div>
               <span className="text-xs text-ink-400">Chess.com's Game Review also runs on Stockfish. Lite (2 MB, smaller network) is right for phones; the full build (99 MB, full NNUE network) is stronger and suits laptops. {full ? 'Installed on this site.' : 'To add it, build with FULL_ENGINE=1 (see README).'}</span></div>
+            <button className="btn btn-sm" onClick={async () => { await reanalyzeAll(); setMsg('Re-analysis started: every game is reviewed again with the current engine and depth. Old reviews stay visible until each is replaced.'); }}>Re-analyse all games with these settings</button>
+            {msg && <p className="text-xs text-ink-300">{msg}</p>}
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brass-400" checked={s.voice} onChange={(e) => upd({ voice: e.target.checked })} />Voice coach: read review comments aloud</label>
           </div>
         </Card>
@@ -85,7 +88,7 @@ export function SettingsPage() {
         <Card title="Your data" className="lg:col-span-2">
           <p className="text-sm text-ink-300">Everything is stored in this browser (IndexedDB) and survives restarts. Export a backup regularly, especially before clearing browser data or switching devices.</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button className="btn" onClick={async () => download(`chessmind-backup-${new Date().toISOString().slice(0, 10)}.json`, await exportAll(), 'application/json')}>Export full backup (JSON)</button>
+            <button className="btn" onClick={async () => { download(`chessmind-backup-${new Date().toISOString().slice(0, 10)}.json`, await exportAll(), 'application/json'); await kv.set('lastBackup', Date.now()); setMsg('Backup saved. Keep it somewhere safe (Files, iCloud, Drive).'); }}>Export full backup (JSON)</button>
             <label className="btn cursor-pointer">Import backup…<input type="file" accept=".json" className="hidden" onChange={async (e) => {
               const f = e.target.files?.[0]; if (!f) return;
               try { await importAll(await f.text(), 'merge'); clearSettingsCache(); setMsg('Backup imported (merged with existing data).'); } catch (err) { setMsg((err as Error).message); }

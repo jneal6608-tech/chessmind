@@ -12,13 +12,14 @@ import { SlotCard, SkillBar, RatingPill, Delta, Tile } from '../ui/coachUi';
 import { go } from '../services/router';
 import { saveSettings } from '../store/settings';
 import { syncChessCom, subscribeSync, type SyncStatus } from '../sync/session';
-import { daily as DAILY, type DailySession } from '../store/db';
+import { daily as DAILY, kv, exportAll, type DailySession } from '../store/db';
+import { download } from '../services/importer';
 import { todayKey, activityStreak } from '../training/daily';
 import { principlesFor } from '../data/principles';
 import { gameRating } from '../analysis/ratingModel';
 import { shadowAgreement, SHADOW_TARGET, grade } from '../analysis/insights';
 import { scoreFor } from '../analysis/strength';
-import { subscribeQueue, type QueueStatus } from '../services/analysisQueue';
+import { subscribeQueue, etaText, type QueueStatus } from '../services/analysisQueue';
 
 interface Task { label: string; why: string; minutes: number; path: string; icon: string }
 
@@ -30,7 +31,7 @@ function buildPlan(d: AppData, c: CoachState, minutes: number): Task[] {
   const recentLoss = c.recap?.games.filter((g) => g.analysis && scoreFor(g) === 0).pop() ?? d.games.filter((g) => g.analysis && scoreFor(g) === 0 && Date.now() - g.date < 3 * 86400000).pop();
   if (recentLoss) t.push({ icon: '🔁', label: `Learn from your loss vs ${recentLoss.opponent.name}`, why: 'Retry the moves that decided it, while you still remember the game.', minutes: 5, path: `review/${recentLoss.id}/learn` });
   const w = c.weaknesses[0];
-  if (w) t.push({ icon: '🎯', label: `${w.action.label}: ${w.title}`, why: `Your #1 weak spot (${w.category.toLowerCase()}).`, minutes: 7, path: w.action.path });
+  if (w) t.push({ icon: '🎯', label: `Weak spot #1: ${w.title}`, why: `${w.category} · ${w.action.label}`, minutes: 7, path: w.action.path });
   const due = d.exercises.filter((e) => { const k = d.cards.get(e.id); return k && k.due <= Date.now(); }).length;
   if (due) t.push({ icon: '🧠', label: `${Math.min(due, 10)} positions due for review`, why: 'Spaced repetition: they come back right before you would forget them.', minutes: 4, path: 'training/session/review' });
   t.push({ icon: '🧩', label: 'Rated puzzles', why: `Puzzle rating ${c.puzzles.rating}${c.puzzles.games ? '' : ' (provisional)'}: tactics are the fastest rating gain below 2200.`, minutes: minutes >= 20 ? 8 : 5, path: 'puzzles/rated' });
@@ -38,7 +39,7 @@ function buildPlan(d: AppData, c: CoachState, minutes: number): Task[] {
   const dr = drills[0];
   t.push({ icon: dr.key === 'vision' ? '👁️' : dr.key === 'imagination' ? '✨' : '🧮', label: `${dr.label} drill`, why: dr.rating === null ? `No ${dr.label.toLowerCase()} rating yet: let's measure it.` : `Your ${dr.label.toLowerCase()} is ${dr.rating}.`, minutes: 3, path: dr.key === 'calculation' ? 'train/visualize' : `train/${dr.key}` });
   if (c.language.level <= 3) t.push({ icon: '🔤', label: 'Chess language: 2 minutes', why: c.language.text, minutes: 2, path: 'train/language' });
-  if (minutes >= 20 && c.weaknesses[1]) t.push({ icon: '🎯', label: `${c.weaknesses[1].action.label}: ${c.weaknesses[1].title}`, why: `Weak spot #2 (${c.weaknesses[1].category.toLowerCase()}).`, minutes: 6, path: c.weaknesses[1].action.path });
+  if (minutes >= 20 && c.weaknesses[1]) t.push({ icon: '🎯', label: `Weak spot #2: ${c.weaknesses[1].title}`, why: `${c.weaknesses[1].category} · ${c.weaknesses[1].action.label}`, minutes: 6, path: c.weaknesses[1].action.path });
   const lesson = principlesFor(c.weaknesses.slice(0, 3).map((x) => x.kind === 'habit' ? 'no_blunder_check' : x.kind === 'endgame' ? 'king_activity' : x.kind === 'opening' ? 'opening_unfamiliar' : 'missed_tactic')).find((p) => !d.lessons[p.id]);
   if (minutes >= 45 && lesson) t.push({ icon: '📘', label: `Lesson: ${lesson.title}`, why: 'Picked for your weak spots.', minutes: 10, path: `learn/lesson/${lesson.id}` });
   if (minutes >= 45) t.push({ icon: '♟️', label: 'One serious game with Coach mode', why: 'Play, then review its key moments.', minutes: 20, path: 'play' });
@@ -63,6 +64,9 @@ export function TodayPage() {
   const dayKey = `plan-${todayKey()}`;
   useEffect(() => { try { setDone(JSON.parse(localStorage.getItem(dayKey) ?? '[]')); } catch { /* storage blocked */ } }, [dayKey]);
   const markDone = (p: string) => { const n = [...new Set([...done, p])]; setDone(n); try { localStorage.setItem(dayKey, JSON.stringify(n)); } catch { /* storage blocked */ } };
+  const [tipClosed, setTipClosed] = useState(() => { try { return localStorage.getItem('cm-ios-tip') === '1'; } catch { return false; } });
+  const [lastBackup, setLastBackup] = useState<number | null | undefined>(undefined);
+  useEffect(() => { kv.get<number>('lastBackup').then((x) => setLastBackup(x ?? null)); }, []);
   const plan = useMemo(() => (data && coach ? buildPlan(data, coach, Number(minutes)) : []), [data, coach, minutes]);
   if (!data || !coach) return <div className="p-8 flex items-center gap-2 text-ink-300"><Spinner /> Getting your coach ready…</div>;
   const A = coach.skills.anchor.rating;
@@ -73,7 +77,8 @@ export function TodayPage() {
   const name = data.settings.playerName && data.settings.playerName !== 'You' ? data.settings.playerName : data.settings.chesscomUser || '';
   const r = coach.recap;
   const hasGames = data.games.some((g) => g.analysis);
-  const iosTip = /iPhone|iPad/.test(navigator.userAgent) && !(navigator as unknown as { standalone?: boolean }).standalone;
+  const backupDue = lastBackup !== undefined && data.games.length + data.attempts.length / 10 >= 20 && (!lastBackup || Date.now() - lastBackup > 30 * 86400000);
+  const iosTip = /iPhone|iPad/.test(navigator.userAgent) && !(navigator as unknown as { standalone?: boolean }).standalone && !tipClosed;
   const greeting = (() => {
     if (!data.games.length) return 'Welcome! Connect your Chess.com account and I\'ll study every game you play: your weak squares, files, openings, endgames and habits. Then we train exactly those.';
     if (r && r.games.length) {
@@ -90,8 +95,9 @@ export function TodayPage() {
           <CoachSays size={64} mood={r && r.games.length && r.losses > r.wins ? 'thinking' : 'happy'} text={greeting} />
           {coach.tilt.warning && <div className="rounded-xl border border-mistake/50 bg-mistake/10 p-3 text-sm text-ink-100">⚠️ <b>Tilt guard:</b> {coach.tilt.warning}</div>}
           {!data.settings.chesscomUser && <ConnectCard />}
-          {iosTip && <div className="rounded-xl border border-ink-700 bg-ink-900/60 p-3 text-xs text-ink-300">📱 <b className="text-ink-100">On iPhone:</b> tap Share → <b>Add to Home Screen</b>. ChessMind then opens like an app, works offline and keeps your data safe.</div>}
-          {(sync?.running || q?.gameId) && <div className="card p-3 text-sm flex items-center gap-2"><Spinner />{sync?.running ? sync.message : `Analysing game ${q?.pending && q.pending > 1 ? `(${q.pending} waiting)` : ''}… ${q?.done}/${q?.total}`}</div>}
+          {backupDue && <div className="rounded-xl border border-ink-700 bg-ink-900/60 p-3 text-xs text-ink-300 flex flex-wrap items-center gap-2">💾 <span className="flex-1">Your training history lives only on this device. {lastBackup ? `Last backup ${fmtDate(lastBackup)}.` : 'No backup yet.'} A backup takes one tap.</span><button className="btn btn-sm" onClick={async () => { download(`chessmind-backup-${new Date().toISOString().slice(0, 10)}.json`, await exportAll(), 'application/json'); await kv.set('lastBackup', Date.now()); setLastBackup(Date.now()); }}>Back up now</button></div>}
+          {iosTip && <div className="rounded-xl border border-ink-700 bg-ink-900/60 p-3 text-xs text-ink-300">📱 <b className="text-ink-100">On iPhone:</b> tap Share → <b>Add to Home Screen</b>. ChessMind then opens like an app, works offline and keeps your data safe. <button className="ml-1 underline text-ink-400" onClick={() => { setTipClosed(true); try { localStorage.setItem('cm-ios-tip', '1'); } catch { /* storage blocked */ } }}>Got it</button></div>}
+          {(sync?.running || q?.gameId) && <div className="card p-3 text-sm flex items-center gap-2"><Spinner />{sync?.running ? sync.message : q?.paused ? 'Analysis paused while you play.' : `Analysing your games: ${q?.pending ?? 1} to go${etaText(q?.etaMs) ? `, ${etaText(q?.etaMs)}` : ''}. Your weak spots update as each one finishes.`}</div>}
 
           {r && r.games.length > 0 && (
             <Card title="Since you were last here" right={<span className="text-xs text-ink-400">{fmtDate(r.since)}</span>}>
@@ -129,7 +135,7 @@ export function TodayPage() {
           <section>
             <div className="mb-2 flex items-end justify-between gap-2">
               <h2 className="h-display text-xl">Your weak spots</h2>
-              <a href="#/progress" className="text-xs text-brass-300">everything →</a>
+              <span className="flex items-center gap-3">{data.games.some((g) => !g.analysis) && <span className="text-[11px] text-ink-500">from {data.games.filter((g) => g.analysis).length} of {data.games.length} games so far</span>}<a href="#/progress" className="text-xs text-brass-300">everything →</a></span>
             </div>
             {coach.weaknesses.length ? (
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

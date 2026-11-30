@@ -80,7 +80,7 @@ function LessonCard({ p, rec, why, deep }: { p: Principle; rec?: LessonRecord; w
       <div className="flex items-center justify-between gap-2"><span className="label">{p.category}</span><span className="flex gap-1">{deep && <span className="chip !text-[10px] text-mistake border-mistake/50" title="This lesson uses longer move sequences than your current chess-language level. You can still do it: tap any move to read it in words.">long lines</span>}<span className="chip !text-[10px]">{LEVEL_LABEL[p.level]}</span></span></div>
       <div className="mt-1 font-semibold h-display text-lg leading-snug">{p.title}{done && <span className="ml-1 text-good text-sm">✓</span>}</div>
       <p className="mt-1 text-sm text-ink-300 flex-1">{p.rule}</p>
-      <div className="mt-2 text-[11px] text-ink-500">{p.steps.length} steps{tasks ? ` · ${tasks} challenge${tasks > 1 ? 's' : ''}` : ''}{why ? ` · fixes: ${why}` : ''}</div>
+      <div className="mt-2 text-[11px] text-ink-500">~{Math.max(3, Math.round(p.steps.length * 0.8 + tasks * 1.5))} min · {p.steps.length} steps{tasks ? ` · ${tasks} challenge${tasks > 1 ? 's' : ''}` : ''}{why ? ` · fixes: ${why}` : ''}</div>
       {rec && <div className="mt-1 text-[11px] text-good">Done {new Date(rec.completedAt).toLocaleDateString()}{rec.total ? ` · ${rec.right}/${rec.total} first try` : ''}{rec.times > 1 ? ` · ${rec.times}×` : ''}</div>}
     </a>
   );

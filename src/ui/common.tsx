@@ -18,7 +18,7 @@ export function Card({ title, right, children, className = '' }: { title?: React
   return (
     <section className={`card p-4 sm:p-5 ${className}`}>
       {(title || right) && (
-        <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           {title && <h2 className="text-[0.95rem] font-semibold text-ink-100">{title}</h2>}
           {right}
         </div>

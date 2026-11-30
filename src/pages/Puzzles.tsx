@@ -3,6 +3,7 @@
 // with a nearly empty clock and a ticking sound) and themes.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Page, Card, Spinner, Segmented } from '../ui/common';
+import { LineChart, Line, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { useAppData, type AppData } from '../services/data';
 import { useCoach } from '../services/coach';
 import { PuzzleBoard, type PuzzleOutcome } from '../ui/PuzzleBoard';
@@ -55,7 +56,11 @@ function Home({ data }: { data: AppData }) {
         <Tile icon="🔁" title="Your mistakes" sub="Positions from your own games." onClick={() => go('training/session/mistakes')} />
         <Tile icon="📅" title="Puzzle of the day" sub="Same one all day; a fresh one tomorrow." value={daily.rating} onClick={() => go(`training/solve/${daily.id}`)} />
       </div>
-      {pr && pr.history.length > 1 && <p className="mt-3 text-sm text-ink-300">Puzzle rating {pr.rating} (±{pr.rd}) · best {pr.best} · {pr.games} rated puzzles</p>}
+      {pr && pr.history.length > 1 && (
+        <Card className="mt-4" title={`Puzzle rating ${pr.rating}`} right={<span className="text-xs text-ink-400">±{pr.rd} · best {pr.best} · {pr.games} rated</span>}>
+          <div className="h-24"><ResponsiveContainer><LineChart data={pr.history.slice(-80)}><YAxis domain={['dataMin - 30', 'dataMax + 30']} hide /><Tooltip contentStyle={{ background: '#16181d', border: '1px solid #333845', fontSize: 12 }} labelFormatter={() => ''} formatter={(v) => [v, 'Rating']} /><Line dataKey="rating" stroke="#d4b06a" strokeWidth={2} dot={false} isAnimationActive={false} /></LineChart></ResponsiveContainer></div>
+        </Card>
+      )}
       <Card className="mt-5" title="Themes" right={<span className="text-xs text-ink-400">weakest first · learning mode with hints</span>}>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
           {themes.map((t) => ({ t, r: tr.find((x) => x.key.endsWith(t))?.rating ?? null })).sort((a, b) => (a.r ?? 9999) - (b.r ?? 9999)).map(({ t, r }) => {
@@ -187,7 +192,7 @@ function Rush({ data }: { data: AppData }) {
     const ex = run.list[run.i];
     void AT.add({ id: uid(), exerciseId: ex.id, date: Date.now(), success: o.success, timeMs: o.timeMs, theme: ex.theme, kind: ex.kind, rating: ex.rating, hints: 0, mode: 'rush' });
     const next = { ...run, score: run.score + (o.success ? 1 : 0), strikes: run.strikes + (o.success ? 0 : 1), i: run.i + 1, marks: [...run.marks, o.success] };
-    setTimeout(() => { if (next.strikes >= 3 || next.i >= next.list.length) void end(next); else setRun(next); }, o.success ? 250 : 700);
+    setTimeout(() => { if (next.strikes >= 3 || next.i >= next.list.length) void end(next); else setRun(next); }, o.success ? 250 : 1500); // a miss shows the right move for a moment
   }
   const key = mode === 'survival' ? 'rushS' : `rush${mode}`;
   return (
