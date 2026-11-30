@@ -118,3 +118,23 @@ body {
 
 /* Board coordinates outside the board: large, high-contrast labels */
 .coord-label { font-size: clamp(11px, 1.6vw, 14px); font-weight: 650; color: var(--color-ink-200); line-height: 1; font-variant-numeric: tabular-nums; user-select: none; }
+
+/* Blindfold levels */
+.blind-1 cg-board piece { opacity: .28; }
+.blind-2 cg-board piece:not(.king) { opacity: 0; }
+.blind-3 cg-board piece { opacity: 0; }
+.blind-2 cg-board piece.dragging, .blind-3 cg-board piece.dragging { opacity: .6; }
+
+/* Mini board (drills, heatmaps) */
+.mini-board { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; width: 100%; border-radius: 6px; overflow: hidden; box-shadow: 0 10px 30px -10px rgba(0,0,0,.6); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.mini-board .sq { position: relative; display: flex; align-items: center; justify-content: center; }
+.mini-board .sq.l { background: var(--sq-light); } .mini-board .sq.d { background: var(--sq-dark); }
+.mini-board .sq img { width: 92%; height: 92%; pointer-events: none; }
+.mini-board .sq .ov { position: absolute; inset: 0; }
+.mini-board .sq .lab { position: absolute; font-size: clamp(8px, 1.8vw, 12px); font-weight: 700; color: rgba(0,0,0,.55); }
+.mini-board.clickable .sq { cursor: pointer; }
+.mini-board.clickable .sq:active { filter: brightness(.9); }
+@keyframes shake { 0%,100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.shake { animation: shake .25s ease-in-out 2; }
+@keyframes pop { from { transform: scale(.85); opacity: .4; } to { transform: scale(1); opacity: 1; } }
+.pop { animation: pop .2s ease-out; }

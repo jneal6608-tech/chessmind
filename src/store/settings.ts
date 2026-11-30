@@ -22,11 +22,17 @@ export interface Settings {
   targetRating: number;
   /** Time class your coach anchors ratings to ('auto' = the one you play most). */
   ratingPool: 'auto' | 'rapid' | 'blitz' | 'bullet' | 'daily';
+  /** Stockfish build for game reviews: lite (phones) or the full NNUE net (when deployed). */
+  engine: 'lite' | 'full';
+  /** Read coach comments aloud (browser speech, free). */
+  voice: boolean;
+  /** Minutes for today's plan. */
+  planMinutes: number;
 }
 export const DEFAULT_SETTINGS: Settings = {
   playerName: 'You', aliases: [], startingElo: 1250, boardTheme: 'walnut', showCoords: true, animation: true,
-  sound: true, analysisDepth: 12, autoAnalyze: true, coachLevel: 'auto', aiModel: 'claude-opus-5-5', aiEnabled: false,
-  confirmMoves: false, chesscomUser: '', autoSync: true, targetRating: 2000, ratingPool: 'auto',
+  sound: true, analysisDepth: 14, autoAnalyze: true, coachLevel: 'auto', aiModel: 'claude-opus-5-5', aiEnabled: false,
+  confirmMoves: false, chesscomUser: '', autoSync: true, targetRating: 2500, ratingPool: 'auto', engine: 'lite', voice: false, planMinutes: 20,
 };
 let cache: Settings | null = null;
 export async function getSettings(): Promise<Settings> {

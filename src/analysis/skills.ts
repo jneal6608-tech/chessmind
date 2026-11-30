@@ -23,6 +23,7 @@ import { scoreFor } from './strength';
 import { openingFamily } from '../openings/identify';
 import { themeRatings } from '../training/srs';
 import { THEME_LABEL } from '../training/themes';
+import { initiative } from './boardmap';
 
 export type SkillGroup = 'core' | 'opening' | 'line' | 'endgame' | 'motif';
 export interface Evidence { gameId: string; ply: number; note: string; cls: string }
@@ -76,7 +77,9 @@ export function facetsOf(m: MoveAnalysis): string[] {
   const wb = winPct(before(m));
   const tacticalChance = m.motifsBest.some((x) => (WIN_MOTIFS as readonly string[]).includes(x.kind)) && wb < 95;
   if (tacticalChance || (gap(m) >= 15 && (m.bestCp ?? 0) >= 150 && wb < 90)) f.push('tactics');
-  if (m.threatUci || before(m) <= -150) f.push('defense');
+  const ini = initiative(m);
+  if (m.threatUci || before(m) <= -150 || ini.side === 'defence') f.push('defense');
+  if (ini.side === 'attack') f.push('attack');
   const longForcing = m.bestLine.slice(0, 3).filter(forcing).length >= 2;
   if ((gap(m) >= 12 && wb > 10 && wb < 90) || (longForcing && wb < 92)) f.push('calculation');
   if (m.phase === 'middlegame' && !m.motifsBest.length && !forcing(m.bestSan) && gap(m) < 8 && !m.threatUci) f.push('strategy');
@@ -84,11 +87,12 @@ export function facetsOf(m: MoveAnalysis): string[] {
   return f;
 }
 /** Baseline: how much less accurate (in accuracy points) an equal player is in this kind of position than overall. */
-const OFFSET: Record<string, number> = { opening: 4, middlegame: -1, endgame: 2, tactics: -12, defense: -7, calculation: -12, strategy: 3, conversion: 5, time: 0 };
+const OFFSET: Record<string, number> = { attack: -6, opening: 4, middlegame: -1, endgame: 2, tactics: -12, defense: -7, calculation: -12, strategy: 3, conversion: 5, time: 0 };
 
 interface CoreDef { key: string; label: string; train: { label: string; path: string }; blurb: string }
 const CORE: CoreDef[] = [
   { key: 'tactics', label: 'Tactics', blurb: 'Finding the winning blow when it is there: forks, pins, free pieces, mates.', train: { label: 'Rated puzzles', path: 'puzzles/rated' } },
+  { key: 'attack', label: 'Attack', blurb: 'Pressing when you have the initiative: going after the king, keeping the pressure on.', train: { label: 'Finish the attack', path: 'train/finish' } },
   { key: 'calculation', label: 'Calculation', blurb: 'Seeing a forcing line to the end in sharp, only-move positions.', train: { label: 'Visualise the line', path: 'train/visualize' } },
   { key: 'defense', label: 'Defence', blurb: 'Spotting what your opponent threatens and holding worse positions.', train: { label: 'Spot the threat', path: 'training/session/tactics/defense' } },
   { key: 'strategy', label: 'Strategy', blurb: 'Quiet middlegame moves: plans, piece placement, pawn structure.', train: { label: 'Strategy lessons', path: 'learn/cat/Strategy' } },
@@ -97,6 +101,7 @@ const CORE: CoreDef[] = [
   { key: 'endgame', label: 'Endgames', blurb: 'Technique with few pieces: king activity, passed pawns, theory positions.', train: { label: 'Endgame drills', path: 'train/endgames' } },
   { key: 'conversion', label: 'Converting wins', blurb: 'Turning a winning position into a win without letting it slip.', train: { label: 'Convert the win', path: 'training/session/weakness/conversion' } },
   { key: 'time', label: 'Time management', blurb: 'Playing well with little time on the clock and not rushing critical moves.', train: { label: 'Lesson: use your time', path: 'learn/for/moving_fast' } },
+  { key: 'imagination', label: 'Imagination', blurb: 'Seeing the unusual: sacrifices, quiet killers, hidden resources, the plan behind a position.', train: { label: 'Imagination drills', path: 'train/imagination' } },
   { key: 'vision', label: 'Board vision', blurb: 'Seeing the whole board: squares, loose pieces, checks, and remembering positions.', train: { label: 'Vision drills', path: 'train/vision' } },
 ];
 export const CORE_KEYS = CORE.map((c) => c.key);
@@ -104,7 +109,9 @@ export const CORE_KEYS = CORE.map((c) => c.key);
 function trainingThemes(key: string): string[] {
   switch (key) {
     case 'tactics': return ['fork', 'pin', 'skewer', 'discovered', 'capture_hanging', 'winning_capture', 'mate_in_1', 'mate_in_2', 'mate_in_3', 'back_rank', 'advantage', 'promotion'];
-    case 'defense': return ['defense', 'mating_threat'];
+    case 'defense': return ['defense', 'mating_threat', 'img_hidden'];
+    case 'attack': return ['mating_threat', 'mate_in_2', 'mate_in_3', 'img_sac'];
+    case 'imagination': return ['img_brilliant', 'img_storm', 'img_prophylaxis', 'img_target', 'img_hidden', 'img_sac', 'img_dream', 'eg_tactic'];
     case 'calculation': return ['mate_in_3', 'calc_visualize', 'calc_count'];
     case 'endgame': return ['eg_pawn', 'eg_opposition', 'eg_rook', 'eg_minor', 'eg_queen', 'eg_conversion', 'eg_draw', 'eg_mate', 'eg_tactic'];
     case 'conversion': return ['eg_conversion'];
@@ -231,7 +238,7 @@ export function computeSkills(gamesIn: GameRecord[], attempts: Attempt[], anchor
         ev = worstEvidence(time.moves, gameOf);
       } else if (timedGames) detail = `You rarely get into time trouble (${time.moves.length} moves under pressure in ${timedGames} games).${timeouts ? ` But ${timeouts} game${timeouts === 1 ? ' was' : 's were'} lost on time.` : ''}`;
       samples = time.moves.length;
-    } else if (d.key !== 'vision') {
+    } else if (d.key !== 'vision' && d.key !== 'imagination') {
       const b = buckets[d.key];
       if (b && b.moves.length >= 5) {
         const r = fromMoves(b.moves, OFFSET[d.key] ?? 0, overallPerf, A)!;
@@ -254,9 +261,17 @@ export function computeSkills(gamesIn: GameRecord[], attempts: Attempt[], anchor
     }
     const t = trainRating(attempts, trainingThemes(d.key), A);
     if (t) { detail += ` Training: ${t.n} exercises.`; }
-    if (d.key === 'vision') { samples = t?.n ?? 0; unit = 'drills'; if (!t) detail = `${d.blurb} Measured by the vision drills only: do a few to get a rating.`; }
+    if (d.key === 'vision' || d.key === 'imagination') {
+      samples = t?.n ?? 0; unit = 'drills';
+      if (d.key === 'imagination') {
+        // Brilliant and great moves you found in games are imagination at work.
+        const bril = all.filter((m) => m.cls === 'brilliant' || m.cls === 'great').length;
+        if (bril) detail = `${d.blurb} In your games: ${bril} great or brilliant move${bril === 1 ? '' : 's'}.`;
+      }
+      if (!t) detail = `${detail} Measured by the ${d.key} drills: do a few to get a rating.`;
+    }
     const r = blend(game, t);
-    return { key: d.key, label: d.label, group: 'core', rating: r?.rating ?? null, deviation: r?.dev ?? 350, samples: samples + (d.key === 'vision' ? 0 : t?.n ?? 0), sampleUnit: d.key === 'vision' ? 'drills' : t ? 'moves + exercises' : unit,
+    return { key: d.key, label: d.label, group: 'core', rating: r?.rating ?? null, deviation: r?.dev ?? 350, samples: samples + (d.key === 'vision' || d.key === 'imagination' ? 0 : t?.n ?? 0), sampleUnit: d.key === 'vision' || d.key === 'imagination' ? 'drills' : t ? 'moves + exercises' : unit,
       accuracy: game?.acc, trend: tr, detail, evidence: ev, train: d.train };
   });
 

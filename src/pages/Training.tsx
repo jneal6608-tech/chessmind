@@ -15,6 +15,8 @@ import { STATUS_LABEL } from '../analysis/profile';
 import { go } from '../services/router';
 import type { Exercise } from '../training/types';
 import type { DailySession } from '../store/db';
+import { buildBoardMap } from '../analysis/boardmap';
+import { findHabits } from '../analysis/mistakeDna';
 
 const TACTIC_THEMES = ['fork', 'pin', 'skewer', 'discovered', 'capture_hanging', 'winning_capture', 'mate_in_1', 'mate_in_2', 'mate_in_3', 'back_rank', 'defense', 'mating_threat', 'advantage', 'promotion'];
 
@@ -135,6 +137,24 @@ function buildSession(d: AppData, mode: string, theme?: string, dailyItems?: Dai
     case 'egtactics': return pick({ ...pool, exercises: d.exercises.filter(isEndgameTactic) }, { count: 8 });
     case 'mistakes': return pick({ ...pool, exercises: d.ownExercises }, { count: 10 });
     case 'review': { const now = Date.now(); return d.exercises.filter((e) => { const c = d.cards.get(e.id); return c && c.due <= now; }).slice(0, 15); }
+    case 'region': {
+      // Your own mistakes where the fight was in this region, then bank puzzles whose answer lands there.
+      if (!theme) return [];
+      const map = buildBoardMap(d.games, d.strength.rating);
+      const all = [...map.wings, ...map.files, ...map.ranks, ...Object.values(map.squares), ...Object.values(map.attack), ...Object.values(map.defence)];
+      const reg = all.find((r) => r.key === theme);
+      const own = (reg?.errorPlies ?? []).map((x) => byId.get(`game-${x.gameId}-${x.ply}`)).filter(Boolean) as Exercise[];
+      const inRegion = (sq: string) => theme.startsWith('sq-') ? sq === theme.slice(3) : theme.startsWith('file-') ? sq[0] === theme.slice(5) : theme === 'queenside' || theme.endsWith('-queenside') ? 'abc'.includes(sq[0]) : theme === 'kingside' || theme.endsWith('-kingside') ? 'fgh'.includes(sq[0]) : theme === 'centre' || theme.endsWith('-centre') ? 'de'.includes(sq[0]) : true;
+      const wantDefence = theme.startsWith('defence');
+      const bank = pick({ ...pool, exercises: d.exercises.filter((e) => e.source === 'bank' && e.solution[0] && inRegion(e.solution[0].slice(2, 4)) && (!wantDefence || e.theme === 'defense' || e.theme === 'mating_threat')) }, { count: Math.max(4, 10 - own.length), includeDue: false });
+      return [...own.slice(0, 6), ...bank].slice(0, 10);
+    }
+    case 'habit': {
+      const h = findHabits(d.games).find((x) => x.id === theme);
+      const own = (h?.examples ?? []).map((x) => byId.get(`game-${x.gameId}-${x.ply}`)).filter(Boolean) as Exercise[];
+      const fill = pick(pool, { themes: ['defense', 'capture_hanging', 'mating_threat'], count: Math.max(3, 8 - own.length), includeDue: false });
+      return [...own, ...fill].slice(0, 10);
+    }
     default: return [];
   }
 }
@@ -160,8 +180,8 @@ function Session({ data, mode, theme }: { data: AppData; mode: string; theme?: s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, theme]);
   if (!list) return <Page title="Training"><Spinner /></Page>;
-  const title = mode === 'daily' ? 'Daily challenge' : mode === 'weakness' ? `Weakness: ${theme ? WEAKNESS[theme]?.label : 'top priorities'}` : mode === 'tactics' ? `Tactics${theme ? ': ' + THEME_LABEL[theme] : ''}` : mode === 'endgame' ? 'Endgames' : mode === 'egtactics' ? 'Endgame tactics' : mode === 'mistakes' ? 'Your mistakes' : 'Reviews';
-  if (!list.length) return <Page title={title}><Empty>Nothing to practise here yet. {mode === 'mistakes' ? 'Play or import games: your mistakes will appear here after analysis.' : mode === 'review' ? 'No reviews are due. Come back tomorrow.' : ''} <a href="#/training" className="underline text-brass-300">Back to training</a></Empty></Page>;
+  const title = mode === 'region' ? `Positions: ${theme?.replace(/^sq-/, 'square ').replace(/^file-(.)/, '$1-file').replace(/^(attack|defence)-/, '$1 on the ') ?? ''}` : mode === 'habit' ? 'Mistake DNA practice' : mode === 'daily' ? 'Daily challenge' : mode === 'weakness' ? `Weakness: ${theme ? WEAKNESS[theme]?.label : 'top priorities'}` : mode === 'tactics' ? `Tactics${theme ? ': ' + THEME_LABEL[theme] : ''}` : mode === 'endgame' ? 'Endgames' : mode === 'egtactics' ? 'Endgame tactics' : mode === 'mistakes' ? 'Your mistakes' : 'Reviews';
+  if (!list.length) return <Page title={title}><Empty>Nothing to practise here yet. {mode === 'mistakes' ? 'Play or import games: your mistakes will appear here after analysis.' : mode === 'review' ? 'No reviews are due. Come back tomorrow.' : ''} <a href="#/train" className="underline text-brass-300">Back to training</a></Empty></Page>;
   const finished = idx >= list.length;
   const ex = list[Math.min(idx, list.length - 1)];
   const doneCount = results.filter(Boolean).length;
@@ -179,7 +199,7 @@ function Session({ data, mode, theme }: { data: AppData; mode: string; theme?: s
   return (
     <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-6 py-3 sm:py-6 fade-in">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-2 sm:px-0">
-        <div><a href="#/training" className="text-xs text-ink-400 hover:text-ink-200">← Training</a><h1 className="h-display text-xl sm:text-2xl">{title}</h1></div>
+        <div><a href="#/train" className="text-xs text-ink-400 hover:text-ink-200">← Training</a><h1 className="h-display text-xl sm:text-2xl">{title}</h1></div>
         <div className="flex items-center gap-1.5">
           {list.map((e, i) => <button key={e.id} onClick={() => setIdx(i)} aria-label={`Exercise ${i + 1}`} className={`h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full ${results[i] ? (results[i]!.success ? 'bg-good' : 'bg-blunder') : dailyRec?.done[e.id] ? 'bg-ink-400' : i === idx ? 'bg-brass-400' : 'bg-ink-600'}`} />)}
         </div>
@@ -189,7 +209,7 @@ function Session({ data, mode, theme }: { data: AppData; mode: string; theme?: s
           <div className="h-display text-3xl">{succ}/{doneCount}</div>
           <p className="mt-1 text-ink-300">solved this session{mode === 'daily' && dailyRec?.completedAt ? ' · daily challenge complete' : ''}</p>
           <p className="mt-3 text-sm text-ink-400">Missed positions return in your reviews tomorrow; solved ones come back later at growing intervals.</p>
-          <div className="mt-5 flex justify-center gap-2"><a className="btn" href="#/training">Back to training</a><button className="btn btn-primary" onClick={() => { setList(buildSession(data, mode, theme, dailyRec ?? undefined)); setIdx(0); setResults([]); }}>New session</button></div>
+          <div className="mt-5 flex justify-center gap-2"><a className="btn" href="#/train">Back to training</a><button className="btn btn-primary" onClick={() => { setList(buildSession(data, mode, theme, dailyRec ?? undefined)); setIdx(0); setResults([]); }}>New session</button></div>
         </Card>
       ) : (
         <Solver key={ex.id + idx} ex={ex} mode={mode} onDone={onDone} onNext={() => setIdx(idx + 1)} />
@@ -204,7 +224,7 @@ function SingleExercise({ data, id }: { data: AppData; id: string }) {
   if (!ex) return <Page title="Exercise"><Empty>Exercise not found.</Empty></Page>;
   return (
     <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-6 py-3 sm:py-6 fade-in">
-      <div className="mb-3 px-2 sm:px-0"><a href="#/training" className="text-xs text-ink-400 hover:text-ink-200">← Training</a><h1 className="h-display text-xl sm:text-2xl">{ex.title ?? THEME_LABEL[ex.theme] ?? 'Exercise'}</h1></div>
+      <div className="mb-3 px-2 sm:px-0"><a href="#/train" className="text-xs text-ink-400 hover:text-ink-200">← Training</a><h1 className="h-display text-xl sm:text-2xl">{ex.title ?? THEME_LABEL[ex.theme] ?? 'Exercise'}</h1></div>
       <Solver ex={ex} mode="single" />
     </div>
   );
