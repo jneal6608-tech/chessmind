@@ -65,6 +65,16 @@ npm run preview    # serve the build at http://localhost:4173
 
 ## Deploy
 
+### GitHub Pages (free, automatic)
+
+`.github/workflows/deploy.yml` tests, builds (with the full Stockfish for
+laptops) and publishes the app every time `main` changes, at
+`https://<user>.github.io/chessmind/`. One-time setup: repository **Settings →
+Pages → Source: GitHub Actions**. Each later push to `main` updates the site, and
+installed copies update themselves.
+
+### Other hosts
+
 The build is a static site (`dist/`) with relative paths and hash routing, so it
 works on any static host and in sub-folders, with no rewrite rules.
 
@@ -82,6 +92,17 @@ in Settings:
 ```bash
 FULL_ENGINE=1 npm run build
 ```
+
+### Launch on your phone and computer
+
+- **iPhone:** open the site in **Safari** → Share → **Add to Home Screen** → open
+  ChessMind from the new icon → enter your Chess.com username on Today.
+- **Android:** open in Chrome → menu → **Install app**.
+- **Computer:** open in Chrome or Edge → the install icon in the address bar
+  (**Install ChessMind**) gives it its own window and Dock/taskbar icon. In
+  Settings → Analysis, choose **Stockfish 19 full** for stronger reviews.
+- **Both:** Chess.com games sync on each device by themselves. To carry training
+  progress across, use Settings → **Move data between devices**.
 
 ### iPhone
 
