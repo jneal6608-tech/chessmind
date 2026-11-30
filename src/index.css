@@ -126,8 +126,8 @@ body {
 .blind-2 cg-board piece.dragging, .blind-3 cg-board piece.dragging { opacity: .6; }
 
 /* Mini board (drills, heatmaps) */
-.mini-board { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; width: 100%; border-radius: 6px; overflow: hidden; box-shadow: 0 10px 30px -10px rgba(0,0,0,.6); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
-.mini-board .sq { position: relative; display: flex; align-items: center; justify-content: center; }
+.mini-board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); aspect-ratio: 1; width: 100%; border-radius: 6px; overflow: hidden; box-shadow: 0 10px 30px -10px rgba(0,0,0,.6); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.mini-board .sq { position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; min-width: 0; aspect-ratio: 1; }
 .mini-board .sq.l { background: var(--sq-light); } .mini-board .sq.d { background: var(--sq-dark); }
 .mini-board .sq img { width: 92%; height: 92%; pointer-events: none; }
 .mini-board .sq .ov { position: absolute; inset: 0; }

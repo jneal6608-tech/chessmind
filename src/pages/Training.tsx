@@ -48,7 +48,7 @@ function Hub({ data }: { data: AppData }) {
   const endgames = data.exercises.filter((e) => e.kind === 'endgame');
   return (
     <Page title="Training" subtitle="Exercises are chosen from your own mistakes first, then from engine-verified positions at the edge of your level. Difficulty adapts as you succeed or struggle.">
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2 card-hi" title={<span className="flex items-center gap-2">Daily challenge {st > 0 && <span className="chip text-brass-300 border-brass-600">🔥 {st}-day streak</span>}</span>}>
           <p className="text-sm text-ink-300">About 10 minutes: due reviews, one of your own mistakes, exercises for your top weaknesses and an endgame.</p>
           {today && <div className="mt-3"><Bar value={Object.values(today.done).filter(Boolean).length} max={today.items.length} /><div className="mt-1 text-xs text-ink-400">{Object.values(today.done).filter(Boolean).length}/{today.items.length} done{today.completedAt ? ' · completed today ✓' : ''}</div></div>}
@@ -66,7 +66,7 @@ function Hub({ data }: { data: AppData }) {
 
       <h2 className="h-display text-xl mt-8 mb-3">Weakness training</h2>
       {data.profile.top.length ? (
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {data.profile.top.map((w, i) => (
             <Card key={w.key} className="flex flex-col">
               <div className="flex items-start justify-between gap-2">
@@ -81,7 +81,7 @@ function Hub({ data }: { data: AppData }) {
         </div>
       ) : <Empty>Play or import a few games: once they are analysed, your three most costly weaknesses appear here with matching exercises. Meanwhile, tactics and endgames below adapt to your results.</Empty>}
 
-      <div className="mt-8 grid gap-5 lg:grid-cols-2">
+      <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card title="Tactics" right={<button className="btn btn-sm btn-primary" onClick={() => go('training/session/tactics')}>Mixed session</button>}>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {TACTIC_THEMES.filter((t) => counts[t]).map((t) => (

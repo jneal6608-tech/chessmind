@@ -45,7 +45,7 @@ export function TransferPage() {
   return (
     <Page title="Move your data" subtitle="ChessMind keeps everything on the device: free and private. To use it on your iPhone and your laptop, pass a backup file between them. Importing merges, so nothing is lost.">
       <CoachSays text="Tip: save the backup to iCloud Drive (or Google Drive). Then on the other device, open ChessMind → Move your data → Import, and pick the file. Do it after a training session on one device, and before you start on the other." />
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
+      <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
         <Card className="card-hi" title="1 · Send from this device">
           <p className="text-sm text-ink-300">On iPhone this opens the share sheet: choose <b>Save to Files</b> (iCloud Drive) or <b>AirDrop</b> to your laptop. On a computer it downloads the file.</p>
           <button className="btn btn-primary mt-4 w-full py-3" disabled={busy} onClick={share}>{busy ? <Spinner /> : 'Share backup'}</button>

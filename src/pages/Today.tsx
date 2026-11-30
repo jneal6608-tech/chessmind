@@ -92,7 +92,7 @@ export function TodayPage() {
   const levelTxt = `${A} (${coach.skills.anchor.source})`;
   return (
     <div className="mx-auto w-full max-w-[1320px] px-3 sm:px-6 lg:px-8 py-4 sm:py-7 fade-in">
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-5 min-w-0">
           <CoachSays size={64} mood={r && r.games.length && r.losses > r.wins ? 'thinking' : 'happy'} text={greeting} />
           {coach.tilt.warning && <div className="rounded-xl border border-mistake/50 bg-mistake/10 p-3 text-sm text-ink-100">⚠️ <b>Tilt guard:</b> {coach.tilt.warning}</div>}
@@ -140,14 +140,14 @@ export function TodayPage() {
               <span className="flex items-center gap-3">{data.games.some((g) => !g.analysis) && <span className="text-[11px] text-ink-500">from {data.games.filter((g) => g.analysis).length} of {data.games.length} games so far</span>}<a href="#/progress" className="text-xs text-brass-300">everything →</a></span>
             </div>
             {coach.weaknesses.length ? (
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {coach.weaknesses.slice(0, 9).map((s, i) => <SlotCard key={s.kind + s.title} s={s} rank={i + 1} anchor={A} />)}
               </div>
             ) : <p className="text-sm text-ink-400">{hasGames ? 'No clear weak spots yet: a few more analysed games will sharpen the picture.' : 'Your weak spots appear here once your games are analysed.'}</p>}
           </section>
 
           {(coach.strengths.length > 0 || coach.discoveries.length > 0) && (
-            <div className="grid gap-5 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               <section>
                 <h2 className="h-display text-xl mb-2">You can do this</h2>
                 <div className="grid gap-3">{coach.strengths.slice(0, 4).map((s) => <SlotCard key={s.kind + s.title} s={s} strength anchor={A} />)}</div>

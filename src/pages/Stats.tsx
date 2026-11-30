@@ -82,7 +82,7 @@ function Stats({ data }: { data: AppData }) {
 
       <WeeklyCard week={week} />
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card title="Strength over time">
           {strengthChart.length ? (
             <div className="h-56"><ResponsiveContainer><LineChart data={strengthChart} margin={{ left: -10, right: 8, top: 8 }}>
@@ -119,7 +119,7 @@ function Stats({ data }: { data: AppData }) {
         </Card>
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-3">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card title="Weakness profile" className="lg:col-span-2">
           {data.profile.stats.length ? (
             <div className="overflow-x-auto"><table className="w-full text-sm">
@@ -147,7 +147,7 @@ function Stats({ data }: { data: AppData }) {
         </Card>
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-3">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card title="Exercise success by theme" className="lg:col-span-2">
           {byTheme.length ? <div className="h-64"><ResponsiveContainer><BarChart data={byTheme.slice(0, 12)} layout="vertical" margin={{ left: 30, right: 16 }}>
             <XAxis type="number" domain={[0, 100]} {...AXIS} unit="%" /><YAxis type="category" dataKey="label" {...AXIS} width={110} />
@@ -187,7 +187,7 @@ function WeeklyCard({ week }: { week: ReturnType<typeof weeklyReport> }) {
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4 mb-4">
         {week.metrics.map((m) => <div key={m.label} className="rounded-lg bg-ink-900 p-3"><div className="label">{m.label}</div><div className="text-lg font-semibold tabular-nums">{m.now === null ? '—' : m.fmt(m.now)}</div><div className="text-xs text-ink-500">before: {m.before === null ? '—' : m.fmt(m.before)}</div></div>)}
       </div>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
         <List title="Improved" items={week.improved} tone="!text-good" />
         <List title="Needs work" items={week.needsWork} tone="!text-mistake" />
         <List title="Mistakes that decreased" items={week.decreased} tone="!text-good" />

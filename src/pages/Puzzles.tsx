@@ -139,7 +139,7 @@ function Rated({ data, pressure }: { data: AppData; pressure?: boolean }) {
         <div><a href="#/puzzles" className="text-xs text-ink-400">← Puzzles</a><h1 className="h-display text-xl sm:text-2xl">{pressure ? 'Pressure cooker' : 'Rated puzzles'}</h1></div>
         <div className="text-right"><div className="text-2xl font-semibold tabular-nums">{rating.rating} {res && <Delta v={res.delta} />}</div><div className="text-[11px] text-ink-400">puzzle rating · session {session.ok}/{session.n} · streak {streak}</div></div>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
         <div className="mx-auto w-full max-w-[min(100%,calc(100vh-170px))]"><PuzzleBoard key={ex.id + retryKey} ex={ex} onDone={retryKey ? () => undefined : done} theme={data.settings.boardTheme} coords={data.settings.showCoords} timeLimitMs={limit} /></div>
         <div className="space-y-3">
           {!res ? (
@@ -210,7 +210,7 @@ function Rush({ data }: { data: AppData }) {
           <button className="btn btn-primary mt-4 w-full py-3" onClick={start}>{run?.over ? 'Again' : 'Start'}</button>
         </Card>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] items-start">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px] items-start">
           <div className="mx-auto w-full max-w-[min(100%,calc(100vh-170px))]"><PuzzleBoard key={run.i} ex={run.list[run.i]} onDone={done} theme={data.settings.boardTheme} coords={data.settings.showCoords} /></div>
           <Card><div className="flex flex-wrap gap-1">{run.marks.map((m, i) => <span key={i} className={`h-3 w-3 rounded-full ${m ? 'bg-good' : 'bg-blunder'}`} />)}</div><p className="mt-2 text-xs text-ink-400">Puzzle {run.i + 1} · rating {run.list[run.i].rating}</p></Card>
         </div>

@@ -70,7 +70,7 @@ export function WoodpeckerTrainer({ data }: { data: AppData }) {
   }
   return (
     <DrillShell title="Woodpecker" marks={[]} intro={intro}>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Card title={`Your set: ${set.size} puzzles`} right={<span className="text-xs text-ink-400">started {new Date(set.created).toLocaleDateString()}</span>}>
           <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead><tr className="text-left text-ink-400 text-xs"><th className="py-1">Cycle</th><th>Solved</th><th>Accuracy</th><th>Time</th><th>Days</th></tr></thead>

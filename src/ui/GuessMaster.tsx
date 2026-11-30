@@ -83,7 +83,7 @@ export function GuessMaster({ data, id, startPly, color }: { data: AppData; id: 
       <a href="#/openings/mine" className="text-xs text-ink-400">← Your lines</a>
       <h1 className="h-display text-xl sm:text-2xl">Guess the master's move</h1>
       <p className="text-sm text-ink-300">{hd.White} – {hd.Black}{hd.Date ? `, ${hd.Date.slice(0, 4)}` : ''}{hd.Event ? ` · ${hd.Event}` : ''} · you play {color === 'w' ? 'White' : 'Black'}</p>
-      <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
+      <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
         <div className="mx-auto w-full max-w-[min(100%,calc(100vh-190px))]">
           <Board fen={fen} orientation={color === 'w' ? 'white' : 'black'} movable={yourTurn && !fb && !busy ? (color === 'w' ? 'white' : 'black') : 'none'} onMove={guess}
             lastMove={last ? [last.from, last.to] : undefined} arrows={fb?.arrow ? [{ from: fb.arrow.slice(0, 2), to: fb.arrow.slice(2, 4), color: 'green' }] : []} theme={data.settings.boardTheme} coords={data.settings.showCoords} />

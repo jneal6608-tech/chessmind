@@ -388,9 +388,9 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
             <p className="mt-1 font-mono text-xs text-ink-400">{bookLine.san.map((x, i) => `${i % 2 === 0 ? `${i / 2 + 1}.` : ''}${x}`).join(' ')}</p>
           </Card>
         )}
-        <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_1fr]">
           <Card title="Opponent strength" right={rec && <button className="btn btn-sm" onClick={() => setSetup({ ...setup, levelId: rec.id })}>Use recommended: {rec.name}</button>}>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {LEVELS.map((l) => (
                 <button key={l.id} onClick={() => setSetup({ ...setup, levelId: l.id })}
                   className={`rounded-xl border p-3 text-left transition-colors ${setup.levelId === l.id ? 'border-brass-500 bg-brass-500/10' : 'border-ink-700 hover:border-ink-500 bg-ink-900/40'}`}>

@@ -80,7 +80,7 @@ function Skills({ c, focus, target }: { c: CoachState; focus?: string; target: n
   const A = c.skills.anchor.rating;
   const f = focus ? c.skills.core.find((s) => s.key === focus) : undefined;
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <Card title="Core skills" className="lg:row-span-2">
         <div className="-mx-2">{c.skills.core.map((s) => <SkillBar key={s.key} s={s} anchor={A} target={target} onClick={() => go(`progress/skill/${s.key}`)} />)}</div>
         {f && <div className="mt-3"><div className="font-semibold">{f.label} <RatingPill value={f.rating} anchor={A} small /></div><Detail s={f} /></div>}
@@ -117,7 +117,7 @@ function BoardMapView({ c, theme }: { c: CoachState; theme: string }) {
   );
   if (!m.overall.accuracy) return <Empty>The Board Map fills in once your games are analysed.</Empty>;
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="space-y-4">
         {m.headlines.length > 0 && <Card><ul className="space-y-1.5">{m.headlines.map((h) => <li key={h} className="text-sm">💡 {h}</li>)}</ul></Card>}
         <Card title="Square by square" right={<Segmented value={metric} onChange={setMetric} options={METRICS.map((x) => ({ value: x.value, label: x.label }))} />}>
@@ -157,7 +157,7 @@ function StyleView({ c }: { c: CoachState }) {
   if (!s.games) return <Empty>Your style appears after a few games.</Empty>;
   const top = (o: Record<string, number>) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} (${v})`).join(', ') || '—';
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <Card title="How you play">
         <div className="space-y-4">{s.axes.map((a) => (
           <div key={a.key}><div className="flex justify-between text-xs text-ink-400"><span>{a.left}</span><span className="font-semibold text-ink-200">{a.label}</span><span>{a.right}</span></div>
@@ -179,7 +179,7 @@ function StyleView({ c }: { c: CoachState }) {
         </> : <p className="text-sm text-ink-400">Needs a few more games.</p>}
       </Card>
       <Card title="What this means for your openings" className="lg:col-span-2">
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {c.recs.filter((r) => r.kind === 'fit' || r.kind === 'stretch').slice(0, 6).map((r) => (
             <button key={r.name + r.kind} onClick={() => go(r.courseId ? `openings/course/${r.courseId}` : 'openings')} className="rounded-xl border border-ink-700 bg-ink-900/50 p-3 text-left hover:border-brass-600">
               <div className="text-[10px] font-bold uppercase tracking-wider text-brass-300">{r.kind === 'fit' ? 'Fits your style' : 'Stretch pick'} · {r.color === 'w' ? 'White' : 'Black'}</div>
@@ -195,7 +195,7 @@ function StyleView({ c }: { c: CoachState }) {
 function DnaView({ c }: { c: CoachState }) {
   if (!c.habits.length) return <Empty>No repeating habits found yet: either you have few analysed games, or your mistakes don't repeat (good!).</Empty>;
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {c.habits.map((h, i) => (
         <Card key={h.id} title={<span><span className="h-display text-brass-400 mr-2">{i + 1}</span>{h.name}</span>} right={<span className="chip">{h.count}× in {h.games} games</span>}>
           <p className="text-sm text-ink-200">{h.text}</p>
@@ -211,7 +211,7 @@ function DnaView({ c }: { c: CoachState }) {
 function InsightsView({ c }: { c: CoachState }) {
   const pts = c.shadow.points.map((p, i) => ({ i: i + 1, v: p.v, date: fmtDate(p.date) }));
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <Card title="2500 Shadow" right={<span className="text-xs text-ink-400">target ≈{SHADOW_TARGET}%</span>}>
         <p className="text-sm text-ink-300">Share of your moves (out of book) within 2% winning chances of Stockfish's best: the quality a 2500 player keeps up for a whole game.</p>
         {pts.length > 1 ? <div className="h-48 mt-2"><ResponsiveContainer><LineChart data={pts}><CartesianGrid stroke="#252932" vertical={false} /><XAxis dataKey="i" stroke="#6b7385" fontSize={11} /><YAxis domain={[30, 100]} stroke="#6b7385" fontSize={11} /><ReferenceLine y={SHADOW_TARGET} stroke="#d4b06a" strokeDasharray="4 4" /><Tooltip contentStyle={{ background: '#16181d', border: '1px solid #333845', fontSize: 12 }} /><Line dataKey="v" stroke="#3987e5" dot={false} strokeWidth={2} /></LineChart></ResponsiveContainer></div> : <p className="mt-2 text-sm text-ink-500">Needs a few analysed games.</p>}

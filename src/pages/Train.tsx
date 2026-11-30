@@ -88,7 +88,7 @@ function Endgames({ data }: { data: AppData }) {
   const solved = new Set(data.attempts.filter((a) => a.success).map((a) => a.exerciseId));
   return (
     <Page title="Endgames" subtitle="Theory positions every strong player knows. Play them out against Stockfish until the goal is reached: win or hold the draw.">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {THEORY_ENDGAMES.map((t) => {
           const id = `theory-${t.id}`;
           const k = endgameKind(t.fen);

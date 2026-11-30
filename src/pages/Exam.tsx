@@ -54,7 +54,7 @@ export function ExamPage() {
       <div className="mx-auto w-full max-w-[1180px] px-2 sm:px-6 py-3 sm:py-6 fade-in">
         <div className="mb-3 flex justify-between items-end px-2 sm:px-0"><div><span className="text-xs text-ink-400">Monthly exam · {month}</span><h1 className="h-display text-xl">{SECTIONS.find((s) => s.key === it.section)!.label} · {run.i + 1}/{run.list.length}</h1></div>
           <div className="flex gap-1">{run.list.map((_, j) => <span key={j} className={`h-2.5 w-2.5 rounded-full ${j < run.items.length ? (run.items[j].ok ? 'bg-good' : 'bg-blunder') : j === run.i ? 'bg-brass-400' : 'bg-ink-600'}`} />)}</div></div>
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] items-start">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px] items-start">
           <div className="mx-auto w-full max-w-[min(100%,calc(100vh-170px))]"><PuzzleBoard key={it.ex.id} ex={it.ex} theme={data.settings.boardTheme} onDone={async (o) => {
             await AT.add({ id: uid(), exerciseId: it.ex.id, date: Date.now(), success: o.success, timeMs: o.timeMs, theme: it.ex.theme, kind: it.ex.kind, rating: it.ex.rating, hints: 0, mode: 'exam' });
             const items = [...run.items, { id: it.ex.id, section: it.section, rating: it.ex.rating, ok: o.success }];

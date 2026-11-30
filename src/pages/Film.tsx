@@ -33,7 +33,7 @@ export function FilmPage() {
     <Page title="Weekly film" subtitle={`${week.length} analysed game${week.length === 1 ? '' : 's'} in the last 7 days.`}>
       <CoachSays text={week.length ? `Let's watch the tape. ${rep.improved.length ? `Better this week: ${rep.improved.join('; ')}.` : ''} ${rep.needsWork.length ? `Needs work: ${rep.needsWork.join('; ')}.` : ''} ${bestGame ? `Your best game: vs ${bestGame.g.opponent.name}, played like a ${bestGame.r}.` : ''}` : 'No analysed games this week yet. Play a few and come back for the highlight reel.'} />
       {reel.length ? (
-        <div className="mt-5 grid gap-4 md:grid-cols-3">
+        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
           {reel.map((x) => { const c = commentFor(x.m, x.g.userColor, coach.language.maxLine); return (
             <Card key={x.title} title={x.title}>
               <button className="block w-full" onClick={() => go(`review/${x.g.id}/${x.m.ply}`)}><MiniBoard fen={x.m.fenAfter} orientation={x.g.userColor === 'w' ? 'white' : 'black'} theme={data.settings.boardTheme} overlay={{ [x.m.uci.slice(0, 2)]: 'rgba(212,176,106,.45)', [x.m.uci.slice(2, 4)]: 'rgba(212,176,106,.7)' }} coords={false} /></button>
@@ -43,7 +43,7 @@ export function FilmPage() {
             </Card>); })}
         </div>
       ) : week.length ? <Empty>A clean week: no big moments either way.</Empty> : null}
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card title="The numbers">
           <div className="divide-y divide-ink-800">{rep.metrics.map((m) => <div key={m.label} className="flex justify-between py-2 text-sm"><span>{m.label}</span><span className="tabular-nums">{m.now !== null ? m.fmt(m.now) : '—'} <span className="text-ink-500">vs {m.before !== null ? m.fmt(m.before) : '—'}</span></span></div>)}</div>
           {rep.priorities.length > 0 && <><div className="label mt-3 mb-1">Next week</div><ul className="text-sm space-y-1">{rep.priorities.map((p) => <li key={p}>• {p}</li>)}</ul></>}

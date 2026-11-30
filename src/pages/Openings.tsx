@@ -86,7 +86,7 @@ function OpeningsHome({ data, initial }: { data: AppData; initial?: 'yours' | 'c
       {tab === 'courses' && (
         <>
           <Card className="mb-5 card-hi" title="Quick picks">
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               {recs.map((r) => { const c = COURSES.find((x) => x.id === r.id)!; return (
                 <a key={r.id} href={`#/openings/course/${c.id}`} className="rounded-xl border border-brass-600/50 bg-brass-500/5 p-3 hover:border-brass-400">
                   <div className="font-semibold">{c.name} <span className="text-xs text-ink-400">as {c.color === 'w' ? 'White' : 'Black'}</span></div>
@@ -102,7 +102,7 @@ function OpeningsHome({ data, initial }: { data: AppData; initial?: 'yours' | 'c
             <span className="mx-1 text-ink-600">|</span>
             {['all', 'light', 'medium', 'heavy'].map((v) => <button key={v} onClick={() => setFTheory(v)} className={`chip !py-1 ${fTheory === v ? 'text-brass-300 border-brass-600' : ''}`}>{v === 'all' ? 'Any theory' : `${v} theory`}</button>)}
           </div>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {shown.map((c) => {
               const lines = c.lines.map((l) => l.id);
               const practised = lines.filter((id) => data.cards.get(`line:${id}`)?.lastSuccess).length;
@@ -130,7 +130,7 @@ function MyRepertoire({ data, onAdd }: { data: AppData; onAdd: () => void }) {
   const lines = data.repertoire;
   if (!lines.length) return <Empty>Your personal repertoire is empty. Add lines from a course ("Add to my repertoire") or record your own with <button className="underline text-brass-300" onClick={onAdd}>+ Add a line</button>.</Empty>;
   return (
-    <div className="grid gap-5 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
       {(['w', 'b'] as const).map((col) => (
         <Card key={col} title={`As ${col === 'w' ? 'White' : 'Black'}`}>
           <div className="space-y-2">
@@ -503,7 +503,7 @@ function ForYou({ c }: { c: CoachState }) {
         <section key={g.k}>
           <h2 className="h-display text-lg">{REC_TITLE[g.k][0]}</h2>
           <p className="text-xs text-ink-400 mb-2">{REC_TITLE[g.k][1]}</p>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {g.list.map((r) => {
               const course = COURSES.find((x) => x.id === r.courseId);
               return (
@@ -540,7 +540,7 @@ function YourLines({ c, theme, pool }: { c: CoachState; theme: string; pool?: st
   const myTurn = (path.length % 2 === 0) === (color === 'w');
   const name = node?.name ?? lookupOpening(fen)?.name;
   return (
-    <div className="mb-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="mb-6 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <Segmented value={color} onChange={(v) => { setColor(v); setPath([]); }} options={[{ value: 'w', label: 'As White' }, { value: 'b', label: 'As Black' }]} />
@@ -551,8 +551,8 @@ function YourLines({ c, theme, pool }: { c: CoachState; theme: string; pool?: st
           </div>
         </div>
         <Card title={name ?? (path.length ? path.join(' ') : 'Starting position')} right={<span className="text-xs text-ink-400">{node ? `${node.games} of your games · ${Math.round(node.score * 100)}%` : 'not in your games yet'}</span>}>
-          <div className="grid gap-4 sm:grid-cols-[220px_1fr]">
-            <MiniBoard fen={fen} orientation={color === 'w' ? 'white' : 'black'} theme={theme} coords={false} />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[220px_1fr]">
+            <div className="mx-auto w-full max-w-[240px]"><MiniBoard fen={fen} orientation={color === 'w' ? 'white' : 'black'} theme={theme} coords={false} /></div>
             <div>
               <div className="label mb-1">{myTurn ? 'Your moves here' : 'What your opponents play against you'}</div>
               <div className="divide-y divide-ink-800">

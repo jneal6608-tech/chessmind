@@ -49,7 +49,7 @@ export function DrillShell({ title, back = 'train', backLabel = 'Train', marks, 
 /** Board + side panel layout used by every drill. */
 export function DrillLayout({ board, side }: { board: ReactNode; side: ReactNode }) {
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
       <div className="mx-auto w-full max-w-[min(100%,calc(100vh-190px))]">{board}</div>
       <div className="space-y-3 min-w-0">{side}</div>
     </div>

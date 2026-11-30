@@ -62,12 +62,12 @@ function Home({ data, cat0, forKey }: { data: AppData; cat0?: string; forKey?: s
           <span className="block mt-1 text-xs text-ink-400">{done.size}/{PRINCIPLES.length} lessons done · explanations at {level === 'beginner' ? 'simple' : level === 'intermediate' ? 'club' : 'advanced'} level{coach ? ` · chess language level ${coach.language.level}: lessons with lines longer than ${maxLine / 2} moves are marked "long lines"` : ''}</span>
         </CoachSays>
         <div className="mt-3"><Bar value={done.size} max={PRINCIPLES.length} /></div>
-        {recs.length > 0 && <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">{recs.map((p) => <LessonCard key={p.id} p={p} rec={data.lessons[p.id]} deep={lessonDepth(p) > maxLine} why={p.fixes.filter((k) => top.includes(k)).map((k) => WEAKNESS[k]?.label).join(', ')} />)}</div>}
+        {recs.length > 0 && <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">{recs.map((p) => <LessonCard key={p.id} p={p} rec={data.lessons[p.id]} deep={lessonDepth(p) > maxLine} why={p.fixes.filter((k) => top.includes(k)).map((k) => WEAKNESS[k]?.label).join(', ')} />)}</div>}
       </Card>
       <div className="mb-4 flex flex-wrap gap-1.5">
         {['all', ...CATEGORIES].map((c) => <button key={c} onClick={() => setCat(c)} className={`chip !py-1 ${cat === c ? 'text-brass-300 border-brass-600' : ''}`}>{c === 'all' ? 'All' : c}</button>)}
       </div>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{list.map((p) => <LessonCard key={p.id} p={p} rec={data.lessons[p.id]} deep={lessonDepth(p) > maxLine} />)}</div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{list.map((p) => <LessonCard key={p.id} p={p} rec={data.lessons[p.id]} deep={lessonDepth(p) > maxLine} />)}</div>
     </Page>
   );
 }

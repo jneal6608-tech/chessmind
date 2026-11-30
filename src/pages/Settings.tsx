@@ -30,9 +30,9 @@ export function SettingsPage() {
   const upd = async (p: Partial<Settings>) => { const n = await saveSettings(p); setS({ ...n }); if ('sound' in p) setSound(!!p.sound); };
   return (
     <Page title="Settings">
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card title="Chess.com" className="lg:col-span-2 card-hi">
-          <div className="grid gap-4 md:grid-cols-[1fr_auto] items-end">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_auto] items-end">
             <label className="block"><span className="label">Chess.com username</span>
               <input className="input mt-1" defaultValue={s.chesscomUser} placeholder="your username" autoCapitalize="none" autoCorrect="off" onBlur={(e) => { if (e.target.value.trim() !== s.chesscomUser) void upd({ chesscomUser: e.target.value.trim() }); }} />
               <span className="text-xs text-ink-400">Public data only, no password. Every time you open ChessMind, games you played since your last visit are imported and analysed.</span></label>
@@ -40,7 +40,7 @@ export function SettingsPage() {
           </div>
           <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brass-400" checked={s.autoSync} onChange={(e) => upd({ autoSync: e.target.checked })} />Sync automatically when the app opens</label>
           {sync?.message && <p className={`mt-2 text-sm ${sync.error ? 'text-mistake' : 'text-ink-300'}`}>{sync.message}</p>}
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
             <label className="block"><span className="label">Target rating</span><input className="input mt-1 !w-32" inputMode="numeric" value={s.targetRating} onChange={(e) => upd({ targetRating: Number(e.target.value.replace(/\D/g, '')) || 2500 })} />
               <span className="text-xs text-ink-400 block">Milestones on the way (1800, 2000, 2200) are shown on Today.</span></label>
             <div><span className="label">Rate my skills against</span><div className="mt-1"><Segmented value={s.ratingPool} onChange={(v) => upd({ ratingPool: v })} options={[{ value: 'auto', label: 'Most played' }, { value: 'rapid', label: 'Rapid' }, { value: 'blitz', label: 'Blitz' }, { value: 'bullet', label: 'Bullet' }]} /></div>
