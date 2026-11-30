@@ -20,6 +20,9 @@ export function SettingsPage() {
   useEffect(() => { if (data && !s) setS(data.settings); }, [data]);
   useEffect(() => { apiKey.get().then((k) => setHasKey(!!k)); fullEngineAvailable().then(setFull); return subscribeSync(setSyncSt); }, []);
   const [full, setFull] = useState(false);
+  const [tok, setTok] = useState('');
+  const [hasToken, setHasToken] = useState(false);
+  useEffect(() => { kv.get<string>('lichessToken').then((t) => setHasToken(!!t)); }, []);
   const [store, setStore] = useState<{ used: number; persisted: boolean } | null>(null);
   useEffect(() => { (async () => { try { const e = await navigator.storage?.estimate?.(); const p = await navigator.storage?.persisted?.(); if (e) setStore({ used: e.usage ?? 0, persisted: !!p }); } catch { /* unsupported */ } })(); }, []);
   const [sync, setSyncSt] = useState<SyncStatus | null>(null);
@@ -78,6 +81,13 @@ export function SettingsPage() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brass-400" checked={s.voice} onChange={(e) => upd({ voice: e.target.checked })} />Voice coach: read review comments aloud</label>
           </div>
         </Card>
+        <Card title="Opening database (optional)">
+          <p className="text-sm text-ink-300">Master games and "what players at your level play" come from the free Lichess opening explorer. If Lichess asks for it, paste a free personal token here (lichess.org → Preferences → API access tokens; no permissions needed). You don't need to play on Lichess.</p>
+          <div className="mt-3 flex gap-2"><input type="password" className="input" placeholder={hasToken ? '•••••••• (saved)' : 'lip_…'} value={tok} onChange={(e) => setTok(e.target.value)} />
+            <button className="btn" disabled={!tok} onClick={async () => { await kv.set('lichessToken', tok.trim()); setTok(''); setHasToken(true); }}>Save</button>
+            {hasToken && <button className="btn" onClick={async () => { await kv.set('lichessToken', ''); setHasToken(false); }}>Remove</button>}</div>
+          <p className="mt-2 text-xs text-ink-500">Stored only on this device, never in backups, sent only to the Lichess explorer.</p>
+        </Card>
         <Card title="Claude coach (optional)">
           <p className="text-sm text-ink-300">Everything in ChessMind works without this. With an Anthropic API key, the AI Coach can hold a free conversation about positions; it must base every evaluation on the Stockfish engine running in your browser.</p>
           <p className="mt-2 text-xs text-ink-400">The key is stored only in this browser (IndexedDB), is never included in exports, and is sent only to api.anthropic.com. Usage is billed to your Anthropic account. Anyone with access to this browser profile could read it.</p>
@@ -96,6 +106,7 @@ export function SettingsPage() {
               const f = e.target.files?.[0]; if (!f) return;
               try { await importAll(await f.text(), 'merge'); clearSettingsCache(); setMsg('Backup imported (merged with existing data).'); } catch (err) { setMsg((err as Error).message); }
             }} /></label>
+            <a className="btn btn-primary" href="#/transfer">Move data between devices</a>
             <button className="btn" disabled={!data.games.length} onClick={() => download('chessmind-games.pgn', exportPgn(data.games))}>Export games (PGN)</button>
             <button className="btn" onClick={() => setWipe(true)}>Erase all data…</button>
           </div>

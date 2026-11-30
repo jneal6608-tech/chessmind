@@ -49,11 +49,12 @@ function Home({ data }: { data: AppData }) {
   const tr = coach?.skills.motifs ?? [];
   return (
     <Page title="Puzzles" subtitle="Rated puzzles move your puzzle rating, Rush is speed, Pressure cooker trains decisions with no time. Every position is engine-verified.">
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
         <Tile accent icon="🧩" title="Rated puzzles" sub="One wrong move fails it. Your rating moves with every first try." value={pr ? `${pr.rating}` : ''} onClick={() => go('puzzles/rated')} />
         <Tile icon="⚡" title="Puzzle Rush" sub="Solve as many as you can. Three strikes." value={best.rush5 ? `best ${best.rush5}` : ''} onClick={() => go('puzzles/rush')} />
         <Tile icon="⏱️" title="Pressure cooker" sub="Each puzzle on a nearly empty clock, with a tick." onClick={() => go('puzzles/pressure')} />
         <Tile icon="🔁" title="Your mistakes" sub="Positions from your own games." onClick={() => go('training/session/mistakes')} />
+        <Tile icon="🪵" title="Woodpecker" sub="Same set, faster every cycle." onClick={() => go('train/woodpecker')} />
         <Tile icon="📅" title="Puzzle of the day" sub="Same one all day; a fresh one tomorrow." value={daily.rating} onClick={() => go(`training/solve/${daily.id}`)} />
       </div>
       {pr && pr.history.length > 1 && (

@@ -115,8 +115,8 @@ function trainingThemes(key: string): string[] {
     case 'calculation': return ['mate_in_3', 'calc_visualize', 'calc_count', 'think'];
     case 'endgame': return ['eg_pawn', 'eg_opposition', 'eg_rook', 'eg_minor', 'eg_queen', 'eg_conversion', 'eg_draw', 'eg_mate', 'eg_tactic'];
     case 'conversion': return ['eg_conversion'];
-    case 'strategy': return ['positional'];
-    case 'opening': return ['opening'];
+    case 'strategy': return ['positional', 'guess_master'];
+    case 'opening': return ['opening', 'guess_master'];
     case 'vision': return ['vis_coords', 'vis_memory', 'vis_scan', 'vis_knight', 'vis_checks'];
     default: return [];
   }

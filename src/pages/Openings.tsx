@@ -5,10 +5,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Board } from '../ui/Board';
 import { Solver } from '../ui/Solver';
+import { GuessMaster } from '../ui/GuessMaster';
 import { Page, Card, Empty, Spinner, Segmented, Modal, ResultBadge } from '../ui/common';
 import { useCoach, type CoachState } from '../services/coach';
 import { MiniBoard } from '../ui/MiniBoard';
 import type { TreeNode } from '../analysis/repertoire';
+import { fetchMasters, fetchAtLevel, ratingBuckets, speedsFor, scoreFor, ExplorerError, type Explorer } from '../services/explorer';
 import { useAppData, type AppData } from '../services/data';
 import { COURSES, type Course } from '../data/repertoire';
 import { repertoire as REP, attempts, srs, type RepertoireLine } from '../store/db';
@@ -60,6 +62,7 @@ export function OpeningsPage({ route }: { route: string[] }) {
   if (route[0] === 'course' && route[1]) return <CourseView data={data} id={route[1]} />;
   if (route[0] === 'practice' && route[1]) return <PracticeView data={data} lineId={route[1]} />;
   if (route[0] === 'learn' && route[1]) return <LearnView key={route[1]} data={data} lineId={route[1]} />;
+  if (route[0] === 'guess' && route[1]) return <GuessMaster key={route[1]} data={data} id={route[1]} startPly={Number(route[2]) || 0} color={(route[3] as 'w' | 'b') ?? 'w'} />;
   if (route[0] === 'hole' && route[1] && route[2] !== undefined) return <HoleDrill key={route[2]} data={data} color={route[1] as 'w' | 'b'} uci={decodeURIComponent(route[2])} />;
   return <OpeningsHome data={data} initial={route[0] === 'mine' ? 'yours' : route[0] === 'courses' ? 'courses' : undefined} />;
 }
@@ -523,17 +526,19 @@ function ForYou({ c }: { c: CoachState }) {
 }
 
 // ---------------------------------------------------------------- Your lines (tree from your games)
-function YourLines({ c, theme }: { c: CoachState; theme: string }) {
+function YourLines({ c, theme, pool }: { c: CoachState; theme: string; pool?: string }) {
   const [color, setColor] = useState<'w' | 'b'>('w');
   const [path, setPath] = useState<string[]>([]);
   const root = c.trees[color];
-  let node: TreeNode = root;
-  for (const s of path) node = node.children.find((x) => x.path[x.path.length - 1] === s) ?? node;
+  // Follow the path through your games' tree; past it (via the explorer) there is no node.
+  let node: TreeNode | null = root;
+  for (const s of path) node = node?.children.find((x) => x.path[x.path.length - 1] === s) ?? null;
+  const { fen, uci } = useMemo(() => { const ch = new Chess(); const u: string[] = []; for (const s of path) { try { u.push(ch.move(s).lan); } catch { break; } } return { fen: ch.fen(), uci: u }; }, [path.join(' ')]);
   const holes = c.holes.filter((h) => h.color === color);
   const lines = c.skills.lines.filter((l) => l.color === color);
   const A = c.skills.anchor.rating;
-  if (!root.games) return <div className="mb-6"><Segmented value={color} onChange={(v) => { setColor(v); setPath([]); }} options={[{ value: 'w', label: 'As White' }, { value: 'b', label: 'As Black' }]} /><div className="mt-4"><Empty>No games as {color === 'w' ? 'White' : 'Black'} yet.</Empty></div></div>;
   const myTurn = (path.length % 2 === 0) === (color === 'w');
+  const name = node?.name ?? lookupOpening(fen)?.name;
   return (
     <div className="mb-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="space-y-4">
@@ -542,32 +547,35 @@ function YourLines({ c, theme }: { c: CoachState; theme: string }) {
           <div className="flex flex-wrap items-center gap-1 text-sm font-mono">
             <button className="chip" onClick={() => setPath([])}>start</button>
             {path.map((s, i) => <button key={i} className="chip" onClick={() => setPath(path.slice(0, i + 1))}>{i % 2 === 0 ? `${i / 2 + 1}.` : ''}{s}</button>)}
+            {path.length > 0 && <button className="chip" onClick={() => setPath(path.slice(0, -1))} aria-label="Back one move">↶</button>}
           </div>
         </div>
-        <Card title={node.name ?? (path.length ? path.join(' ') : 'Starting position')} right={<span className="text-xs text-ink-400">{node.games} games · {Math.round(node.score * 100)}%</span>}>
+        <Card title={name ?? (path.length ? path.join(' ') : 'Starting position')} right={<span className="text-xs text-ink-400">{node ? `${node.games} of your games · ${Math.round(node.score * 100)}%` : 'not in your games yet'}</span>}>
           <div className="grid gap-4 sm:grid-cols-[220px_1fr]">
-            <MiniBoard fen={node.fen || undefined} orientation={color === 'w' ? 'white' : 'black'} theme={theme} coords={false} />
+            <MiniBoard fen={fen} orientation={color === 'w' ? 'white' : 'black'} theme={theme} coords={false} />
             <div>
-              <div className="label mb-1">{myTurn ? 'Your moves here' : 'What your opponents play'}</div>
+              <div className="label mb-1">{myTurn ? 'Your moves here' : 'What your opponents play against you'}</div>
               <div className="divide-y divide-ink-800">
-                {node.children.map((ch) => {
+                {(node?.children ?? []).map((ch) => {
                   const san = ch.path[ch.path.length - 1];
-                  const ym = node.yourMoves[san];
+                  const ym = node!.yourMoves[san];
                   const loss = ym ? ym.loss / ym.n : 0;
                   return (
                     <button key={san} onClick={() => setPath(ch.path)} className="w-full flex items-center justify-between gap-2 py-1.5 text-left hover:bg-ink-800/60 rounded px-1">
                       <span className="font-mono font-semibold">{san}</span>
-                      <span className="flex-1 mx-2 h-1.5 rounded-full bg-ink-700 overflow-hidden"><span className="block h-full bg-brass-400" style={{ width: `${(ch.games / Math.max(1, node.games)) * 100}%` }} /></span>
+                      <span className="flex-1 mx-2 h-1.5 rounded-full bg-ink-700 overflow-hidden"><span className="block h-full bg-brass-400" style={{ width: `${(ch.games / Math.max(1, node!.games)) * 100}%` }} /></span>
                       <span className="text-xs tabular-nums text-ink-300 w-28 text-right">{ch.games}× · {Math.round(ch.score * 100)}%{myTurn && ym && loss >= 5 ? <span className="text-blunder"> · −{loss.toFixed(0)}%</span> : ''}</span>
                     </button>
                   );
                 })}
-                {!node.children.length && <p className="text-xs text-ink-500 py-2">End of your games' opening phase here.</p>}
+                {!node?.children.length && <p className="text-xs text-ink-500 py-2">{node ? "End of your games' opening phase here." : 'Explore on: the statistics below show how masters and players at your level continue.'}</p>}
               </div>
-              {path.length > 0 && <a className="btn btn-sm mt-3" href={`#/play/moves/${encodeURIComponent(node.uciPath.join(','))}/${encodeURIComponent(path.slice(-3).join(' '))}/${color}`}>Play from here vs a bot</a>}
+              {path.length > 0 && <a className="btn btn-sm mt-3" href={`#/play/moves/${encodeURIComponent(uci.join(','))}/${encodeURIComponent(path.slice(-3).join(' '))}/${color}`}>Play from here vs a bot</a>}
             </div>
           </div>
         </Card>
+        <ExplorerPanel fen={fen} color={color} anchor={A} pool={pool ?? c.skills.anchor.pool} faced={node ? node.children.map((x) => x.path[x.path.length - 1]) : []} yourMove={myTurn && node ? Object.entries(node.yourMoves).sort((a, b) => b[1].n - a[1].n)[0]?.[0] : undefined}
+          onMove={(san) => setPath([...path, san])} uciPath={uci} sanPath={path} />
       </div>
       <div className="space-y-4">
         <Card title="Holes to fix">
@@ -576,12 +584,79 @@ function YourLines({ c, theme }: { c: CoachState; theme: string }) {
           ))}</ul> : <p className="text-sm text-ink-400">No holes found as {color === 'w' ? 'White' : 'Black'}.</p>}
         </Card>
         <Card title="Your lines, rated">
-          <div className="divide-y divide-ink-800">{lines.slice(0, 15).map((l) => (
+          {lines.length ? <div className="divide-y divide-ink-800">{lines.slice(0, 15).map((l) => (
             <div key={l.key} className="flex items-center justify-between gap-2 py-1.5 text-sm"><span className="truncate">{l.label}</span><span className="flex items-center gap-2 shrink-0"><span className="text-[11px] text-ink-500">{l.samples}g · {Math.round((l.score ?? 0) * 100)}%</span><span className={`tabular-nums font-semibold ${l.rating! >= A + 40 ? 'text-good' : l.rating! <= A - 40 ? 'text-blunder' : ''}`}>{l.rating}</span></span></div>
-          ))}</div>
+          ))}</div> : <p className="text-sm text-ink-400">No games as {color === 'w' ? 'White' : 'Black'} yet.</p>}
         </Card>
       </div>
     </div>
+  );
+}
+
+/** What masters and players at your level play here, with master games to replay. */
+function ExplorerPanel({ fen, color, anchor, pool, faced, yourMove, onMove, uciPath, sanPath }: { fen: string; color: 'w' | 'b'; anchor: number; pool?: string; faced: string[]; yourMove?: string; onMove: (san: string) => void; uciPath: string[]; sanPath: string[] }) {
+  const [tab, setTab] = useState<'level' | 'masters'>('level');
+  const [res, setRes] = useState<Explorer | null>(null);
+  const [err, setErr] = useState<ExplorerError | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let off = false;
+    setBusy(true); setErr(null);
+    (tab === 'masters' ? fetchMasters(fen) : fetchAtLevel(fen, anchor, pool))
+      .then((r) => { if (!off) setRes(r); })
+      .catch((e) => { if (!off) { setRes(null); setErr(e instanceof ExplorerError ? e : new ExplorerError(String(e), 'other')); } })
+      .finally(() => { if (!off) setBusy(false); });
+    return () => { off = true; };
+  }, [fen, tab, anchor, pool]);
+  const side = fen.split(' ')[1] as 'w' | 'b';
+  const myTurn = side === color;
+  const buckets = ratingBuckets(anchor);
+  const levelLabel = `${buckets[0]}–${(buckets[1] ?? buckets[0]) + 199} ${speedsFor(pool).join('/')}`;
+  const shown = (res?.moves ?? []).filter((m) => m.total > 0);
+  const top = shown[0];
+  return (
+    <Card title="Opening explorer" right={<Segmented value={tab} onChange={setTab} options={[{ value: 'level', label: 'Your level' }, { value: 'masters', label: 'Masters' }]} />}>
+      <p className="text-xs text-ink-400 mb-2">{tab === 'level' ? `Lichess games of players rated ${levelLabel}: what you will actually meet.` : 'Over-the-board games of players rated 2200+.'} {res ? `${res.total.toLocaleString()} games.` : ''}</p>
+      {busy && <p className="text-sm flex items-center gap-2"><Spinner /> Loading…</p>}
+      {err && <p className="text-sm text-mistake">{err.message} {err.kind === 'token' && <a className="underline" href="#/settings">Settings</a>}</p>}
+      {!busy && res && !shown.length && <p className="text-sm text-ink-400">No games from this position{tab === 'masters' ? ' at master level' : ' at your level'}.</p>}
+      {!busy && shown.length > 0 && (
+        <>
+          {myTurn && yourMove && top && tab === 'masters' && top.san !== yourMove && <p className="mb-2 text-sm">Masters mostly play <b className="font-mono">{top.san}</b> here; you usually play <b className="font-mono">{yourMove}</b>.</p>}
+          <div className="divide-y divide-ink-800">
+            {shown.slice(0, 10).map((m) => {
+              const pct = res!.total ? m.total / res!.total : 0;
+              const sc = scoreFor(m, side);
+              const notFaced = tab === 'level' && !myTurn && pct >= 0.08 && !faced.includes(m.san);
+              return (
+                <div key={m.uci} className="flex items-center gap-2 py-1.5">
+                  <button className="w-16 text-left font-mono font-semibold hover:text-brass-300" onClick={() => onMove(m.san)}>{m.san}</button>
+                  <span className="w-10 text-right text-xs tabular-nums text-ink-400">{Math.round(pct * 100)}%</span>
+                  <span className="flex-1 flex h-2.5 overflow-hidden rounded-full" title={`White ${m.white} · draws ${m.draws} · Black ${m.black}`}>
+                    <span className="bg-ink-100" style={{ width: `${(m.white / m.total) * 100}%` }} /><span className="bg-ink-500" style={{ width: `${(m.draws / m.total) * 100}%` }} /><span className="bg-ink-950 ring-1 ring-inset ring-ink-600" style={{ width: `${(m.black / m.total) * 100}%` }} />
+                  </span>
+                  <span className={`w-12 text-right text-xs tabular-nums ${sc >= 0.55 ? 'text-good' : sc <= 0.45 ? 'text-blunder' : 'text-ink-300'}`} title="Score for the side that plays this move">{Math.round(sc * 100)}%</span>
+                  {notFaced && <a className="chip !text-[10px] text-mistake border-mistake/50 hover:border-mistake" title="Common at your level, but you haven't faced it yet: prepare" href={`#/play/moves/${encodeURIComponent([...uciPath, m.uci].join(','))}/${encodeURIComponent([...sanPath, m.san].slice(-3).join(' '))}/${color}`}>prepare</a>}
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-[11px] text-ink-500">Tap a move to follow it. Bar: White wins / draws / Black wins. "prepare" = common at your level but not yet in your games: play it against a bot.</p>
+        </>
+      )}
+      {tab === 'masters' && !busy && res && res.topGames.length > 0 && (
+        <div className="mt-3">
+          <div className="label mb-1">Guess the master's move</div>
+          <div className="space-y-1">{res.topGames.slice(0, 6).map((g) => (
+            <a key={g.id} href={`#/openings/guess/${g.id}/${sanPath.length}/${color}`} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-ink-800">
+              <span className="truncate">{g.white.name} ({g.white.rating}) – {g.black.name} ({g.black.rating})</span>
+              <span className="text-xs text-ink-400 shrink-0">{g.year ?? ''} · {g.winner === 'white' ? '1-0' : g.winner === 'black' ? '0-1' : '½'}</span>
+            </a>
+          ))}</div>
+          <p className="mt-1 text-[11px] text-ink-500">Replay a master game from this position: you guess every move of {color === 'w' ? 'White' : 'Black'}, and the coach scores your choices.</p>
+        </div>
+      )}
+    </Card>
   );
 }
 

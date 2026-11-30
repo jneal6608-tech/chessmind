@@ -9,6 +9,12 @@ import { Chess, type Square } from 'chess.js';
 import { lookupOpening } from '../openings/identify';
 import { moveIdeas, planOf } from './positional';
 
+/** Capitalise and end with a full stop, without touching a leading move like 'd4'. */
+export function sentence(t: string) {
+  const s = /^[a-h][1-8]/.test(t) ? t : t.replace(/^./, (x) => x.toUpperCase());
+  return /[.!?]$/.test(s) ? s : s + '.';
+}
+
 export interface Comment { headline: string; body: string; better?: string; mood: Mood; tone: string }
 
 const pick = <T,>(xs: T[], seed: number) => xs[Math.abs(seed) % xs.length];
@@ -26,7 +32,7 @@ export function commentFor(m: MoveAnalysis, user: 'w' | 'b', maxLine = 6): Comme
   const better = m.bestUci !== m.uci ? `${m.bestSan} was ${m.cls === 'good' || m.cls === 'excellent' ? 'a little more precise' : 'the move'}${motif ? `: ${motif.text}` : ''}.` : undefined;
   const idea = (() => {
     const ideas = moveIdeas(m.fenBefore, m.uci);
-    if (ideas.length) return ideas[0].text.replace(/^./, (c) => c.toUpperCase()) + '.';
+    if (ideas.length) return sentence(ideas[0].text);
     return describeMove(m.fenBefore, m.uci, user);
   })();
   const loss = () => {

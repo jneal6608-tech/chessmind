@@ -24,6 +24,7 @@ const PrinciplesPage = lazy(() => import('./pages/Principles').then((m) => ({ de
 const CoachPage = lazy(() => import('./pages/Coach').then((m) => ({ default: m.CoachPage })));
 const SettingsPage = lazy(() => import('./pages/Settings').then((m) => ({ default: m.SettingsPage })));
 const ExamPage = lazy(() => import('./pages/Exam').then((m) => ({ default: m.ExamPage })));
+const TransferPage = lazy(() => import('./pages/Transfer').then((m) => ({ default: m.TransferPage })));
 const FilmPage = lazy(() => import('./pages/Film').then((m) => ({ default: m.FilmPage })));
 
 const I = {
@@ -98,6 +99,7 @@ const active = ALIAS[page] ?? (NAV.some((n) => n.id === page) ? page : 'today');
     case 'settings': content = <SettingsPage />; break;
     case 'exam': content = <ExamPage />; break;
     case 'film': content = <FilmPage />; break;
+    case 'transfer': case 'backup': content = <TransferPage />; break;
     default: content = <TodayPage />;
   }
   const status = sync?.running ? sync.message : busy ? 'Analysing your games…' : '';

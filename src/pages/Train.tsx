@@ -9,6 +9,7 @@ import { VisionDrills } from '../ui/drills/Vision';
 import { LanguageDrills } from '../ui/drills/Language';
 import { VisualizeDrills, ThinkingTrainer, BlindfoldLadder } from '../ui/drills/Calc';
 import { ImaginationDrills } from '../ui/drills/Imagination';
+import { WoodpeckerTrainer } from '../ui/drills/Woodpecker';
 import { Solver } from '../ui/Solver';
 import { THEORY_ENDGAMES } from '../data/endgames';
 import { themeRatings } from '../training/srs';
@@ -29,6 +30,7 @@ export function TrainPage({ route }: { route: string[] }) {
     case 'imagination': return <ImaginationDrills theme={theme} initial={route[1]} />;
     case 'think': return <ThinkingTrainer theme={theme} />;
     case 'blind': return <BlindfoldLadder theme={theme} />;
+    case 'woodpecker': return <WoodpeckerTrainer data={data} />;
     case 'endgames': return <Endgames data={data} />;
     case 'finish': return <FinishHold data={data} mode="finish" />;
     case 'hold': return <FinishHold data={data} mode="hold" />;
@@ -52,6 +54,7 @@ export function TrainPage({ route }: { route: string[] }) {
       <h2 className="label mb-2 mt-6">Skills</h2>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Tile icon="🧩" title="Puzzles" sub="Rated, Rush, Pressure cooker, themes" value={coach.puzzles.rating} onClick={() => go('puzzles')} />
+        <Tile icon="🪵" title="Woodpecker cycles" sub="One set, solved again and again, faster each time" onClick={() => go('train/woodpecker')} />
         <Tile icon="🧮" title="Calculation" sub="Visualise the line, count the exchange" value={r('calculation')} onClick={() => go('train/visualize')} />
         <Tile icon="✨" title="Imagination" sub="Brilliant hunt, candidate storm, what do they want…" value={r('imagination')} onClick={() => go('train/imagination')} />
         <Tile icon="👁️" title="Board vision" sub="Coordinates, memory, loose pieces, knight routes" value={r('vision')} onClick={() => go('train/vision')} />

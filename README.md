@@ -30,7 +30,15 @@ Screen), Android, Chromebooks and desktops, offline included.
   reviewed it), estimated game rating and 2500-Shadow score; sync and import.
 - **Progress**: skill ratings, Board Map heatmap, style and Style Mirror,
   Mistake DNA, calculation horizon, tilt guard, 2500 Shadow, charts.
-- **Lessons** and **Openings** (recommended for you, your lines, 34 courses).
+- **Lessons** and **Openings** (recommended for you, your lines, 34 courses), with an
+  **opening explorer** on every position of your lines: what masters play and what
+  players **at your rating and time control** play (Lichess opening database),
+  "prepare" flags for common replies you haven't faced yet, and **Guess the
+  master's move** through master games in your own openings.
+- **Woodpecker cycles**: one fixed set (your missed puzzles and game mistakes
+  first), solved again and again, each cycle in about half the time.
+- **Move your data** between iPhone and laptop: share a backup (Files / iCloud
+  Drive / AirDrop) and import it on the other device; importing merges.
 
 ## Run it
 
@@ -107,6 +115,9 @@ analyses new games and recomputes every rating and the plan.
 | Puzzle rating (Glicko) | `src/training/puzzleRating.ts` |
 | Vision, calculation, imagination and chess-language drills | `src/training/drills.ts`, `src/ui/drills/*` |
 | Notation ↔ words (tap any move in coach text) | `src/chess/language.ts`, `src/ui/Explained.tsx` |
+| Woodpecker cycles | `src/training/woodpecker.ts`, `src/ui/drills/Woodpecker.tsx` |
+| Opening explorer (masters, your level), master games, guess the move | `src/services/explorer.ts`, `src/ui/GuessMaster.tsx`, `src/pages/Openings.tsx` |
+| Moving data between devices (merge rules) | `src/store/db.ts` (`mergeKv`, `preferIncoming`), `src/pages/Transfer.tsx` |
 
 ### How the skill ratings work
 Every rating is anchored to your real rating (Chess.com, the time class you play
@@ -248,7 +259,7 @@ Stockfish (GPLv3), chessground (GPLv3), chess.js (BSD-2), cburnett pieces
 
 ## Tests
 
-`npm test` runs 277 tests (Vitest, Stockfish running in Node):
+`npm test` runs 285 tests (Vitest, Stockfish running in Node):
 
 - **Rules** (`tests/rules.test.ts`): legal destinations, pins, castling (both
   sides, through/out of check, lost rights), en passant (and its expiry),
@@ -290,6 +301,10 @@ play-outs vs Stockfish, the coach, opening practice, and layouts at phone width.
 - **Chess.com sync** uses the public API from the browser. The build sandbox
   could not reach chess.com, so the sync was tested against recorded-format
   fixtures (unit tests and a browser run with a mocked API), not the live site.
+- **The opening explorer** uses the free Lichess explorer API from the browser. It
+  was tested against recorded-format fixtures, not the live service (no network
+  access from the build sandbox). If Lichess requires a token for it, add a free
+  personal token in Settings → Opening database; you don't need to play on Lichess.
 - **Skill, square and opening ratings are estimates** built from accuracy and
   results; with few games they lean toward your overall rating.
 - **The Claude coach** is optional and was not tested live (no API key in the
