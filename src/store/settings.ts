@@ -15,11 +15,18 @@ export interface Settings {
   aiModel: string;
   aiEnabled: boolean;
   confirmMoves: boolean;
+  /** Chess.com username: games are synced every time the app opens. */
+  chesscomUser: string;
+  autoSync: boolean;
+  /** The rating you are working toward. */
+  targetRating: number;
+  /** Time class your coach anchors ratings to ('auto' = the one you play most). */
+  ratingPool: 'auto' | 'rapid' | 'blitz' | 'bullet' | 'daily';
 }
 export const DEFAULT_SETTINGS: Settings = {
   playerName: 'You', aliases: [], startingElo: 1250, boardTheme: 'walnut', showCoords: true, animation: true,
   sound: true, analysisDepth: 12, autoAnalyze: true, coachLevel: 'auto', aiModel: 'claude-opus-5-5', aiEnabled: false,
-  confirmMoves: false,
+  confirmMoves: false, chesscomUser: '', autoSync: true, targetRating: 2000, ratingPool: 'auto',
 };
 let cache: Settings | null = null;
 export async function getSettings(): Promise<Settings> {

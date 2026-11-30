@@ -31,11 +31,13 @@ export function parseGame(pgn: string, names: string[], fallbackColor: 'w' | 'b'
   const date = parseDate(h.UTCDate ?? h.Date, h.UTCTime ?? h.StartTime);
   // Clock comments ([%clk 0:09:58]) give the time spent per move.
   const times = clockTimes(pgn, h.TimeControl);
+  const clocks = clockLeft(pgn);
   const rec: GameRecord = {
     id: uid(), date, source: 'import', pgn, startFen, moves: verbose.map((m) => m.lan), sans: verbose.map((m) => m.san),
     times: times && times.length === verbose.length ? times : undefined, userColor, result,
     termination: h.Termination ?? '', opponent: { kind: 'human', name: userColor === 'w' ? black : white, elo: oppElo },
     timeControl: h.TimeControl, opening: identifyOpening(verbose.map((m) => m.lan), startFen), userElo: myElo,
+    clocks: clocks && clocks.length === verbose.length ? clocks : undefined, timeClass: timeClassOf(h.TimeControl),
   };
   return { rec, white, black, colorKnown };
 }
@@ -45,10 +47,25 @@ function parseDate(d?: string, t?: string) {
   const v = Date.parse(iso);
   return Number.isFinite(v) ? v : Date.now();
 }
+/** Clock left after each ply, from [%clk h:mm:ss] comments. */
+export function clockLeft(pgn: string): number[] | undefined {
+  const clk = [...pgn.matchAll(/\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\]/g)].map((m) => Math.round((Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3])) * 1000));
+  return clk.length >= 2 ? clk : undefined;
+}
+/** Chess.com / Lichess time class from a PGN TimeControl ("600", "180+2", "1/259200"). */
+export function timeClassOf(tc?: string): string | undefined {
+  if (!tc || tc === '-') return undefined;
+  if (tc.includes('/')) return 'daily';
+  const [b, i] = tc.split('+').map(Number);
+  if (!Number.isFinite(b)) return undefined;
+  const est = b + 40 * (i || 0);
+  return est < 180 ? 'bullet' : est < 600 ? 'blitz' : est < 1800 ? 'rapid' : 'classical';
+}
 export function clockTimes(pgn: string, tc?: string): number[] | undefined {
-  const clk = [...pgn.matchAll(/\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\]/g)].map((m) => (Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3])) * 1000);
-  if (clk.length < 2 || !tc || !/^\d+\+\d+$/.test(tc)) return undefined;
-  const [base, inc] = tc.split('+').map((x) => Number(x) * 1000);
+  const clk = clockLeft(pgn) ?? [];
+  // "600" (no increment, Chess.com style) and "600+5" both work.
+  if (clk.length < 2 || !tc || !/^\d+(\+\d+)?$/.test(tc)) return undefined;
+  const [base, inc = 0] = tc.split('+').map((x) => Number(x) * 1000);
   const out: number[] = [];
   const last = [base, base];
   clk.forEach((v, i) => { const side = i % 2; out.push(Math.max(0, last[side] - v + inc)); last[side] = v; });
