@@ -112,7 +112,7 @@ function trainingThemes(key: string): string[] {
     case 'defense': return ['defense', 'mating_threat', 'img_hidden'];
     case 'attack': return ['mating_threat', 'mate_in_2', 'mate_in_3', 'img_sac'];
     case 'imagination': return ['img_brilliant', 'img_storm', 'img_prophylaxis', 'img_target', 'img_hidden', 'img_sac', 'img_dream', 'eg_tactic'];
-    case 'calculation': return ['mate_in_3', 'calc_visualize', 'calc_count'];
+    case 'calculation': return ['mate_in_3', 'calc_visualize', 'calc_count', 'think'];
     case 'endgame': return ['eg_pawn', 'eg_opposition', 'eg_rook', 'eg_minor', 'eg_queen', 'eg_conversion', 'eg_draw', 'eg_mate', 'eg_tactic'];
     case 'conversion': return ['eg_conversion'];
     case 'strategy': return ['positional'];

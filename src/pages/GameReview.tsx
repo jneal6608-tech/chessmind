@@ -69,6 +69,9 @@ export function GameReviewPage({ id, ply: plyParam }: { id: string; ply?: string
     const f = (e: KeyboardEvent) => {
       if (!game || (e.target as HTMLElement).tagName === 'INPUT' || document.querySelector('[data-explorer]') || mode === 'learn') return;
       if (e.key === 'ArrowLeft') { e.preventDefault(); setView(null); setMode('moves'); setPly((p) => Math.max(-1, p - 1)); }
+      if (e.key === 'Home') { e.preventDefault(); setView(null); setMode('moves'); setPly(-1); }
+      if (e.key === 'End') { e.preventDefault(); setView(null); setMode('moves'); setPly(game.moves.length - 1); }
+      if (e.key === 'f') setFlip((x) => !(x ?? game.userColor === 'b'));
       if (e.key === 'ArrowRight') { e.preventDefault(); setView(null); setMode('moves'); setPly((p) => Math.min(game.moves.length - 1, p + 1)); }
     };
     window.addEventListener('keydown', f);

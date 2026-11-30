@@ -42,7 +42,9 @@ function buildPlan(d: AppData, c: CoachState, minutes: number): Task[] {
   if (minutes >= 20 && c.weaknesses[1]) t.push({ icon: '🎯', label: `Weak spot #2: ${c.weaknesses[1].title}`, why: `${c.weaknesses[1].category} · ${c.weaknesses[1].action.label}`, minutes: 6, path: c.weaknesses[1].action.path });
   const lesson = principlesFor(c.weaknesses.slice(0, 3).map((x) => x.kind === 'habit' ? 'no_blunder_check' : x.kind === 'endgame' ? 'king_activity' : x.kind === 'opening' ? 'opening_unfamiliar' : 'missed_tactic')).find((p) => !d.lessons[p.id]);
   if (minutes >= 45 && lesson) t.push({ icon: '📘', label: `Lesson: ${lesson.title}`, why: 'Picked for your weak spots.', minutes: 10, path: `learn/lesson/${lesson.id}` });
-  if (minutes >= 45) t.push({ icon: '♟️', label: 'One serious game with Coach mode', why: 'Play, then review its key moments.', minutes: 20, path: 'play' });
+  // On a losing streak, the coach swaps the game for a calm review (tilt guard).
+  if (minutes >= 45) t.push(c.tilt.warning && recentLoss ? { icon: '🧘', label: 'Instead of another game: deep-dive your last loss', why: 'Tilt guard: games after a losing streak go worse for you.', minutes: 15, path: `review/${recentLoss.id}` }
+    : { icon: '♟️', label: 'One serious game with Coach mode', why: 'Play, then review its key moments.', minutes: 20, path: 'play' });
   const out: Task[] = [];
   let used = 0;
   for (const x of t) if (used + x.minutes <= minutes + 2) { out.push(x); used += x.minutes; }
@@ -180,7 +182,7 @@ export function TodayPage() {
               ))}
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2 text-center">
-              <div className="rounded-lg bg-ink-900 p-2"><div className="label !text-[10px]">Puzzles here</div><div className="text-lg font-semibold tabular-nums">{coach.puzzles.rating}<span className="text-[10px] text-ink-500"> ±{coach.puzzles.rd}</span></div></div>
+              <div className="rounded-lg bg-ink-900 p-2"><div className="label !text-[10px]">Puzzles here</div><div className="text-lg font-semibold tabular-nums">{coach.puzzles.rating}<span className="text-[10px] text-ink-500"> ±{coach.puzzles.rd}</span></div>{coach.site?.puzzles ? <div className="text-[10px] text-ink-500">Chess.com best {coach.site.puzzles}</div> : null}</div>
               <div className="rounded-lg bg-ink-900 p-2"><div className="label !text-[10px]">2500 Shadow</div><div className="text-lg font-semibold tabular-nums">{coach.shadow.recent !== null ? `${coach.shadow.recent.toFixed(0)}%` : '—'}<Delta v={coach.shadow.recent !== null && coach.shadow.earlier !== null ? coach.shadow.recent - coach.shadow.earlier : null} /></div></div>
             </div>
             <p className="mt-2 text-[11px] text-ink-500">Skill ratings are anchored to {levelTxt}. 2500 Shadow: share of your moves a 2500 would also play (they manage about {SHADOW_TARGET}%).</p>

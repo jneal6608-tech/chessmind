@@ -55,7 +55,7 @@ export function TrainPage({ route }: { route: string[] }) {
         <Tile icon="🧮" title="Calculation" sub="Visualise the line, count the exchange" value={r('calculation')} onClick={() => go('train/visualize')} />
         <Tile icon="✨" title="Imagination" sub="Brilliant hunt, candidate storm, what do they want…" value={r('imagination')} onClick={() => go('train/imagination')} />
         <Tile icon="👁️" title="Board vision" sub="Coordinates, memory, loose pieces, knight routes" value={r('vision')} onClick={() => go('train/vision')} />
-        <Tile icon="🔤" title="Chess language" sub={`Level ${coach.language.level}: ${coach.language.label}`} value={tr.lang_read ?? '—'} onClick={() => go('train/language')} />
+        <Tile icon="🔤" title="Chess language" sub={`Level ${coach.language.level}: ${coach.language.label}`} value={coach.language.rating ?? '—'} onClick={() => go('train/language')} />
         <Tile icon="🤔" title="Thinking trainer" sub="Candidates, then their best reply" value={tr.think ?? '—'} onClick={() => go('train/think')} />
         <Tile icon="🙈" title="Blindfold ladder" sub="Puzzles with the pieces fading" onClick={() => go('train/blind')} />
         <Tile icon="♔" title="Endgames" sub="Theory positions to play out, endgame tactics" value={r('endgame')} onClick={() => go('train/endgames')} />

@@ -63,7 +63,7 @@ export function GamesPage() {
                 </div>
                 {a && c ? (
                   <div className="flex items-center gap-3 text-xs tabular-nums">
-                    <span className="text-right"><span className="block text-ink-100 font-semibold text-sm">{a.accuracy[g.userColor].toFixed(0)}%{g.siteAccuracy?.[g.userColor] ? <span className="text-ink-500 font-normal"> · CC {g.siteAccuracy[g.userColor]!.toFixed(0)}</span> : null}</span>
+                    <span className="text-right"><span className="block text-ink-100 font-semibold text-sm">{a.accuracy[g.userColor].toFixed(0)}%{g.siteAccuracy?.[g.userColor] ? <span className="text-ink-500 font-normal" title="Chess.com's own accuracy for this game"> · Chess.com {g.siteAccuracy[g.userColor]!.toFixed(0)}</span> : null}</span>
                       <span className="block text-ink-400">plays like {gameRating(a.accuracy[g.userColor], n, g.userElo)}{sh !== null ? ` · shadow ${sh}%` : ''}</span></span>
                     <span className="cls-blunder">{c.blunder}??</span><span className="cls-mistake">{c.mistake + c.miss}?</span><span className="cls-inaccuracy">{c.inaccuracy}?!</span>
                   </div>

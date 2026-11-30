@@ -20,6 +20,8 @@ export function SettingsPage() {
   useEffect(() => { if (data && !s) setS(data.settings); }, [data]);
   useEffect(() => { apiKey.get().then((k) => setHasKey(!!k)); fullEngineAvailable().then(setFull); return subscribeSync(setSyncSt); }, []);
   const [full, setFull] = useState(false);
+  const [store, setStore] = useState<{ used: number; persisted: boolean } | null>(null);
+  useEffect(() => { (async () => { try { const e = await navigator.storage?.estimate?.(); const p = await navigator.storage?.persisted?.(); if (e) setStore({ used: e.usage ?? 0, persisted: !!p }); } catch { /* unsupported */ } })(); }, []);
   const [sync, setSyncSt] = useState<SyncStatus | null>(null);
   if (!s || !data) return <Page title="Settings"><Spinner /></Page>;
   const upd = async (p: Partial<Settings>) => { const n = await saveSettings(p); setS({ ...n }); if ('sound' in p) setSound(!!p.sound); };
@@ -87,6 +89,7 @@ export function SettingsPage() {
         </Card>
         <Card title="Your data" className="lg:col-span-2">
           <p className="text-sm text-ink-300">Everything is stored in this browser (IndexedDB) and survives restarts. Export a backup regularly, especially before clearing browser data or switching devices.</p>
+          {store && <p className="mt-1 text-xs text-ink-400">Using {(store.used / 1048576).toFixed(1)} MB on this device · {store.persisted ? 'protected from automatic clean-up ✓' : 'the browser may clear it if space runs low (add ChessMind to your Home Screen on iPhone)'}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             <button className="btn" onClick={async () => { download(`chessmind-backup-${new Date().toISOString().slice(0, 10)}.json`, await exportAll(), 'application/json'); await kv.set('lastBackup', Date.now()); setMsg('Backup saved. Keep it somewhere safe (Files, iCloud, Drive).'); }}>Export full backup (JSON)</button>
             <label className="btn cursor-pointer">Import backup…<input type="file" accept=".json" className="hidden" onChange={async (e) => {
