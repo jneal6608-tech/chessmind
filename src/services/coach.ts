@@ -14,6 +14,7 @@ import { getSiteRatings, getVisit, type Visit } from '../sync/session';
 import type { SiteRatings } from '../sync/chesscom';
 import { onDataChange } from '../store/db';
 import { scoreFor } from '../analysis/strength';
+import { numbered } from '../chess/language';
 
 export interface Slot {
   kind: string;
@@ -107,7 +108,7 @@ export function computeCoach(d: AppData, site?: SiteRatings, visit?: Visit): Coa
   // Opening line / repertoire hole
   const lines = skills.lines.filter((l) => l.samples >= 3 && l.rating !== null).sort((a, b) => a.rating! - b.rating!);
   if (lines[0] && gapOf(lines[0].rating) >= 30) W.push({ kind: 'opening', category: 'Opening line', title: lines[0].label, value: String(lines[0].rating), gap: gapOf(lines[0].rating), detail: `As ${lines[0].color === 'w' ? 'White' : 'Black'}. ${lines[0].detail}`, action: { label: 'Fix it', path: 'openings/mine' } });
-  if (holes[0]) W.push({ kind: 'hole', category: 'Repertoire hole', title: holes[0].path.length ? holes[0].path.slice(-4).join(' ') : 'First move', value: `${holes[0].games} games`, gap: Math.round(holes[0].weight * 3), detail: holes[0].text,
+  if (holes[0]) W.push({ kind: 'hole', category: 'Repertoire hole', title: holes[0].path.length ? (() => { const st = Math.max(0, holes[0].path.length - 4); return numbered(holes[0].path.slice(st), st % 2 === 0 ? 'w' : 'b', Math.floor(st / 2) + 1); })() : 'First move', value: `${holes[0].games} games`, gap: Math.round(holes[0].weight * 3), detail: holes[0].text,
     action: { label: 'Drill the fix', path: `openings/hole/${holes[0].color}/${enc(holes[0].uciPath.join(','))}` } });
   const bestLine = skills.lines.filter((l) => l.samples >= 3 && l.rating !== null).sort((a, b) => b.rating! - a.rating!)[0];
   if (bestLine && gapOf(bestLine.rating) <= -40) S.push({ kind: 'opening', category: 'Opening line', title: bestLine.label, value: String(bestLine.rating), gap: gapOf(bestLine.rating), detail: `Your best line as ${bestLine.color === 'w' ? 'White' : 'Black'}. ${bestLine.detail}`, action: { label: 'Openings', path: 'openings/mine' } });

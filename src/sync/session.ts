@@ -70,7 +70,7 @@ export function syncChessCom(usernameOverride?: string): Promise<GameRecord[]> {
       if (added.length) analyzeSoon();
       return added;
     } catch (e) {
-      const msg = (e as Error).message || 'Could not reach Chess.com.';
+      const msg = e instanceof TypeError || !navigator.onLine ? 'Offline or Chess.com unreachable: your games will sync next time.' : (e as Error).message || 'Could not reach Chess.com.';
       await kv.set('sync', { ...st, lastError: msg } satisfies SyncState);
       set({ running: false, error: msg, message: msg });
       return [];

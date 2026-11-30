@@ -1,12 +1,36 @@
 # ChessMind
 
-A personal chess coach that runs entirely in the browser. It plays you with
-Stockfish-powered opponents, analyses every game, works out *why* you lose
-(recurring weaknesses, with confidence levels), builds training from your own
-mistakes, and measures whether you are actually improving.
+A personal chess coach built to take you to 2500. It syncs your Chess.com games
+every time you open it, analyses every move with Stockfish, rates every part of
+your game (down to single squares, files, opening lines and endgame types), and
+builds your training around exactly what costs you points. It teaches the way
+Chess.com's Game Review does: a coach that talks you through every move, labels
+it (Brilliant, Great, Best… Blunder), and lets you retry your mistakes.
 
-Works on desktop, mobile and Chromebooks. No server, no account, no paid API.
-All data stays in the browser's IndexedDB (export/import backups in Settings).
+Free to run: Stockfish runs in your browser, data stays on your device, the
+Chess.com public API needs no login. Works on iPhone (add it to your Home
+Screen), Android, Chromebooks and desktops, offline included.
+
+## Using it every day
+
+- **Today**: what happened since you were last here (games, rating change, best
+  and worst moments), a plan that fits 10/20/45 minutes, your **weak spots by
+  kind** (skill, situation, side of the board, square, file, key-square
+  position type, opening line, repertoire hole, endgame type, tactic, habit),
+  what you're good at, discoveries, ratings, skill bars, the road to 2500, your
+  style and a report card.
+- **Play** bots with **Coach mode** (every move graded as you play, threat hints,
+  retry), **Rewind & replay** a lost game from your mistake, **Nemesis bots** that
+  steer into your worst lines, **blindfold** games and opening-line practice.
+- **Train**: rated puzzles, Puzzle Rush, Pressure cooker, your mistakes, spaced
+  reviews, Board-map drills, Mistake-DNA drills, Finish what you started / Hold
+  the fort, Calculation, Imagination, Board vision, Chess language, Thinking
+  trainer, Blindfold ladder, endgames, monthly exam, weekly film.
+- **Games**: every game with accuracy, Chess.com accuracy (when Chess.com
+  reviewed it), estimated game rating and 2500-Shadow score; sync and import.
+- **Progress**: skill ratings, Board Map heatmap, style and Style Mirror,
+  Mistake DNA, calculation horizon, tilt guard, 2500 Shadow, charts.
+- **Lessons** and **Openings** (recommended for you, your lines, 34 courses).
 
 ## Run it
 
@@ -41,8 +65,69 @@ works on any static host and in sub-folders, with no rewrite rules.
 - **Vercel:** import the repo; `vercel.json` supplies the rest.
 - **Anything else:** `npm run build`, upload `dist/`.
 
-The engine is the single-threaded "lite" Stockfish 19 build, so no special
-headers (COOP/COEP) are needed.
+The engine is the single-threaded Stockfish 19 build, so no special headers
+(COOP/COEP) are needed. By default only the "lite" build (2 MB) is deployed: it
+runs well on phones. For stronger reviews on laptops, build with the full NNUE
+build (99 MB; some free hosts limit file sizes, so it is opt-in) and choose it
+in Settings:
+
+```bash
+FULL_ENGINE=1 npm run build
+```
+
+### iPhone
+
+Open the deployed site in Safari → Share → **Add to Home Screen**. It then opens
+full screen like an app, works offline, and Safari keeps its data (sites that
+are not on the Home Screen can have their storage cleared after a week unused).
+
+### Self-updating
+
+Each build writes `version.json` and a service worker (`sw.js`). The app checks
+for a new version when it starts, every 30 minutes and when it comes back to the
+foreground, and shows "Update now"; the next fresh start loads the new version
+anyway. Your data is updated on its own too: every start syncs Chess.com,
+analyses new games and recomputes every rating and the plan.
+
+## The coaching layer
+
+| What | Where |
+|---|---|
+| Chess.com sync: only archives that can hold new games, dedupe by game URL, ratings per time class, Chess.com accuracy, clocks | `src/sync/chesscom.ts`, `src/sync/session.ts` |
+| Skill ratings per facet (tactics, attack, calculation, defence, strategy, openings, middlegame, endgames, conversion, time, imagination, vision), per opening family and line, endgame type and tactic | `src/analysis/skills.ts` |
+| Accuracy → estimated rating, game rating, performance | `src/analysis/ratingModel.ts` |
+| Board Map: wings, files, ranks, squares, attack vs defence per wing, "a piece on a key square" | `src/analysis/boardmap.ts` |
+| Style profile and Style Mirror | `src/analysis/style.ts` |
+| Opening recommendations: fix, keep, fits your style, stretch picks | `src/analysis/openingRecs.ts` |
+| Your repertoire tree from your games and its holes | `src/analysis/repertoire.ts` |
+| Mistake DNA (named habits) | `src/analysis/mistakeDna.ts` |
+| Calculation horizon, tilt guard, 2500 Shadow, forecast and levers, report card, chess-language level, since-last-visit recap | `src/analysis/insights.ts` |
+| Weak-spot slots, strengths, discoveries for Today | `src/services/coach.ts` |
+| Coach voice for game review (Chess.com Game Review style) | `src/coach/voice.ts` |
+| Puzzle rating (Glicko) | `src/training/puzzleRating.ts` |
+| Vision, calculation, imagination and chess-language drills | `src/training/drills.ts`, `src/ui/drills/*` |
+| Notation ↔ words (tap any move in coach text) | `src/chess/language.ts`, `src/ui/Explained.tsx` |
+
+### How the skill ratings work
+Every rating is anchored to your real rating (Chess.com, the time class you play
+most; or ChessMind's estimate). For each kind of position, the accuracy of your
+moves there is compared with your overall accuracy, with a baseline per kind
+(tactical positions are harder to play accurately than quiet ones), and turned
+into rating points with an accuracy→rating curve. Openings also use your
+results against the opponents' ratings. Puzzles and drills on the matching
+themes are Elo-rated and blended in. Small samples are pulled toward your level
+and shown with a wider ±. These are estimates for coaching, not official ratings.
+
+### Teaching style
+Chess.com's teaching method, rebuilt (no Chess.com text, video or artwork is
+used): Game Review with a coach comment for every move, the same move classes and
+the published thresholds behind them (by winning chances lost), estimated game
+rating, key moments, "Best", "Show follow-up" and **Retry** on every mistake,
+**Learn from mistakes**, rated puzzles with +/- per puzzle, Puzzle Rush, lessons
+that end in board challenges, drills against the engine, coordinates vision.
+Lessons and coach lines follow your chess-language level: short lines in plain
+words at first, longer notation as you improve; lessons with long lines are
+marked, never hidden.
 
 ## How it teaches
 
@@ -163,7 +248,7 @@ Stockfish (GPLv3), chessground (GPLv3), chess.js (BSD-2), cburnett pieces
 
 ## Tests
 
-`npm test` runs 86 tests (Vitest, Stockfish running in Node):
+`npm test` runs 277 tests (Vitest, Stockfish running in Node):
 
 - **Rules** (`tests/rules.test.ts`): legal destinations, pins, castling (both
   sides, through/out of check, lost rights), en passant (and its expiry),
@@ -202,9 +287,11 @@ play-outs vs Stockfish, the coach, opening practice, and layouts at phone width.
 - **The exercise bank is modest** (about 850 positions, including 200+ endgame tactics, plus 14 theory endgames and classic endgame studies), weighted toward
   material-winning tactics and defence; mates and skewers are fewer. Your own
   games add exercises continuously, and the generator can be run longer.
-- **Lichess / Chess.com import** uses their public APIs from the browser; it
-  could not be tested from the build sandbox (no network access to those
-  sites). PGN paste/file import is fully tested.
+- **Chess.com sync** uses the public API from the browser. The build sandbox
+  could not reach chess.com, so the sync was tested against recorded-format
+  fixtures (unit tests and a browser run with a mocked API), not the live site.
+- **Skill, square and opening ratings are estimates** built from accuracy and
+  results; with few games they lean toward your overall rating.
 - **The Claude coach** is optional and was not tested live (no API key in the
   build environment). The browser holds the key, which is only appropriate for
   a personal, single-user install.

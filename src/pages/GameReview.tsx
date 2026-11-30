@@ -83,7 +83,8 @@ export function GameReviewPage({ id, ply: plyParam }: { id: string; ply?: string
   const ma = a && ply >= 0 ? a.moves[ply] : undefined;
   const user = game.userColor, oppC = user === 'w' ? 'b' : 'w';
   const mistakes = a ? a.moves.filter((m) => m.color === user && SERIOUS.includes(m.cls)) : [];
-  const keyMoments = a ? a.moves.filter((m) => m.winLoss >= 10 || m.cls === 'brilliant' || m.cls === 'great' || m.cls === 'miss') : [];
+  // Turning points: big swings for either side, your own great/brilliant moves, and their brilliancies.
+  const keyMoments = a ? a.moves.filter((m) => m.winLoss >= 10 || m.cls === 'miss' || m.cls === 'brilliant' || (m.cls === 'great' && m.color === user)) : [];
 
   // What the board shows: a panel's own view, or the game at the selected move.
   const def: View = { fen: fens[ply + 1] ?? fens[0], last: ply >= 0 ? [game.moves[ply].slice(0, 2), game.moves[ply].slice(2, 4)] : undefined, evalCp: ma ? ma.evalAfter : a?.moves[0]?.evalBefore ?? null };

@@ -90,6 +90,8 @@ function Rated({ data, pressure }: { data: AppData; pressure?: boolean }) {
   const weak = useMemo(() => (coach?.skills.motifs ?? []).filter((m) => m.rating !== null && m.rating < (coach?.skills.anchor.rating ?? 0)).map((m) => m.key.slice(3)).map((k) => ({ capture_hanging: 'capture_hanging', mate: 'mate_in_2' } as Record<string, string>)[k] ?? k), [coach]);
   useEffect(() => { setEx(nextPuzzle(data, rating.rating, seen.current, weak, Date.now())); }, []);
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
+  const nextRef = useRef<(() => void) | null>(null);
+  useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && nextRef.current && (e.target as HTMLElement).tagName !== 'INPUT') { e.preventDefault(); nextRef.current(); } }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
   useEffect(() => {
     if (!pressure || !ex || res) return;
     tick.current = setInterval(() => { try { const c = new AudioContext(); const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 1400; g.gain.value = 0.03; o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + 0.02); setTimeout(() => c.close(), 100); } catch { /* no audio */ } }, 1000);
@@ -111,6 +113,8 @@ function Rated({ data, pressure }: { data: AppData; pressure?: boolean }) {
     await SRS.put(nextCard(await SRS.get(ex!.id), ex!.id, r.success, r.timeMs));
   }
   const guide = THEME_GUIDE[ex.theme];
+  const next = () => { setRes(null); setEx(nextPuzzle(data, rating.rating, seen.current, weak, Date.now())); };
+  nextRef.current = res ? next : null;
   return (
     <div className="mx-auto w-full max-w-[1180px] px-2 sm:px-6 py-3 sm:py-6 fade-in">
       <div className="mb-3 flex items-center justify-between px-2 sm:px-0">
@@ -130,7 +134,7 @@ function Rated({ data, pressure }: { data: AppData; pressure?: boolean }) {
                 {!res.success && guide && <p className="mt-1 text-xs text-ink-300"><Explained text={`${guide.spot} Classic mistake: ${guide.trap}`} /></p>}
               </CoachSays>
               <div className="flex gap-2">
-                <button className="btn btn-primary flex-1" onClick={() => { setRes(null); setEx(nextPuzzle(data, rating.rating, seen.current, weak, Date.now())); }}>Next puzzle →</button>
+                <button className="btn btn-primary flex-1" onClick={next}>Next puzzle → <span className="text-[10px] opacity-60">Enter</span></button>
                 {!res.success && <button className="btn" onClick={() => go(`training/solve/${ex.id}`)}>Learn it</button>}
               </div>
             </>

@@ -95,7 +95,7 @@ const moveName = (m: MoveAnalysis) => `${Math.floor(m.ply / 2) + 1}${m.color ===
 function stat(key: string, label: string, a: Acc, overallPerf: number, anchor: number, n0 = 40): RegionStat {
   const accuracy = a.ms.length ? gameAccuracy(a.ms.map((m) => m.accuracy)) : null;
   const rating = accuracy === null || a.ms.length < 6 ? null
-    : Math.round(shrink(anchor + Math.max(-600, Math.min(600, accuracyToElo(accuracy) - overallPerf)), anchor, a.ms.length, n0));
+    : Math.round(shrink(anchor + Math.max(-400, Math.min(400, (accuracyToElo(accuracy) - overallPerf) * 0.6)), anchor, a.ms.length, n0));
   const w = a.worst;
   return { key, label, moves: a.ms.length, games: a.games.size, accuracy, errors: a.errs.length, avgLoss: a.ms.length ? a.loss / a.ms.length : 0, rating, errorPlies: a.errs,
     note: w ? `Worst: ${moveName(w.m)} (best was ${w.m.bestSan})${w.m.tags[0] ? `: ${w.m.tags[0].why}` : ''}` : a.ms.length ? 'No serious errors here.' : 'Not enough moves yet.' };
@@ -149,20 +149,30 @@ export function buildBoardMap(gamesIn: GameRecord[], anchor: number): BoardMap {
   }
   const overallAcc = all.ms.length ? gameAccuracy(all.ms.map((m) => m.accuracy)) : null;
   const overallPerf = overallAcc === null ? anchor : accuracyToElo(overallAcc);
+  // Each group (sides, files, ranks, squares, attack/defence) is compared with its own
+  // move-weighted average: a mistake touches more squares than a good move does, so
+  // comparing a region with your overall accuracy would make every region look weak.
+  const base = (accs: Acc[]) => {
+    let w = 0, sum = 0;
+    for (const a of accs) { if (a.ms.length < 3) continue; const acc = gameAccuracy(a.ms.map((m) => m.accuracy)); sum += accuracyToElo(acc) * a.ms.length; w += a.ms.length; }
+    return w ? sum / w : overallPerf;
+  };
   const totalScore = games.length ? games.reduce((s, g) => s + (scoreFor(g) ?? 0.5), 0) / games.length : 0.5;
   const WL: Record<Wing, string> = { queenside: 'Queenside (a-c files)', centre: 'Centre (d-e files)', kingside: 'Kingside (f-h files)' };
-  const sideMap = (src: Record<string, Acc>, word: string) => Object.fromEntries((['all', ...WINGS] as const).map((w) => [w, stat(`${word}-${w}`, w === 'all' ? `${word === 'attack' ? 'Attacking' : 'Defending'} (all)` : `${word === 'attack' ? 'Attacking' : 'Defending'} on the ${w}`, src[w] ?? acc0(), overallPerf, anchor, 30)])) as Record<Wing | 'all', RegionStat>;
+  const sideMap = (src: Record<string, Acc>, word: string) => Object.fromEntries((['all', ...WINGS] as const).map((w) => [w, stat(`${word}-${w}`, w === 'all' ? `${word === 'attack' ? 'Attacking' : 'Defending'} (all)` : `${word === 'attack' ? 'Attacking' : 'Defending'} ${w === 'centre' ? 'in the centre' : `on the ${w}`}`, src[w] ?? acc0(), sideBase, anchor, 30)])) as Record<Wing | 'all', RegionStat>;
+  const sideBase = base([...WINGS.map((w) => att[w] ?? acc0()), ...WINGS.map((w) => def[w] ?? acc0())]);
   const presenceStats: PresenceStat[] = Object.entries(presence).filter(([, p]) => p.games.size >= 2).map(([key, p]) => {
     const [who, type, s] = key.split('-');
     const accuracy = p.ms.length ? gameAccuracy(p.ms.map((m) => m.accuracy)) : null;
     const score = p.score / p.games.size;
-    const rating = accuracy === null ? null : Math.round(shrink(anchor + Math.max(-600, Math.min(600, accuracyToElo(accuracy) - overallPerf)), anchor, p.ms.length, 30));
+    const rating = accuracy === null ? null : Math.round(shrink(anchor + Math.max(-400, Math.min(400, (accuracyToElo(accuracy) - overallPerf) * 0.6)), anchor, p.ms.length, 30));
     return { key, label: `${who === 'my' ? 'Your' : 'Their'} ${PIECE_NAME[type as PieceSymbol]} on ${s}`, games: p.games.size, score, accuracy, rating, delta: score - totalScore };
   }).sort((a, b) => b.games - a.games);
-  const wingStats = WINGS.map((w) => stat(w, WL[w], wings[w] ?? acc0(), overallPerf, anchor));
-  const fileStats = [...FILES].map((f) => stat(`file-${f}`, `${f}-file`, files[f] ?? acc0(), overallPerf, anchor));
-  const rankStats = ['1', '2', '3', '4', '5', '6', '7', '8'].map((r) => stat(`rank-${r}`, `Your ${r}${r === '1' ? 'st' : r === '2' ? 'nd' : r === '3' ? 'rd' : 'th'} rank`, ranks[r] ?? acc0(), overallPerf, anchor));
-  const sqStats = Object.fromEntries(Object.entries(squares).map(([s, a]) => [s, stat(`sq-${s}`, s, a, overallPerf, anchor, 25)]));
+  const wingBase = base(Object.values(wings)), fileBase = base(Object.values(files)), rankBase = base(Object.values(ranks)), sqBase = base(Object.values(squares));
+  const wingStats = WINGS.map((w) => stat(w, WL[w], wings[w] ?? acc0(), wingBase, anchor));
+  const fileStats = [...FILES].map((f) => stat(`file-${f}`, `${f}-file`, files[f] ?? acc0(), fileBase, anchor));
+  const rankStats = ['1', '2', '3', '4', '5', '6', '7', '8'].map((r) => stat(`rank-${r}`, `Your ${r}${r === '1' ? 'st' : r === '2' ? 'nd' : r === '3' ? 'rd' : 'th'} rank`, ranks[r] ?? acc0(), rankBase, anchor));
+  const sqStats = Object.fromEntries(Object.entries(squares).map(([s, a]) => [s, stat(`sq-${s}`, s, a, sqBase, anchor, 25)]));
   const attack = sideMap(att, 'attack'), defence = sideMap(def, 'defence');
 
   // Headlines: the biggest gaps, in words.

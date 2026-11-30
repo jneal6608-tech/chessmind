@@ -9,7 +9,7 @@ const TERMS = Object.keys(GLOSSARY).sort((a, b) => b.length - a.length);
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const TERM = `\\b(?:${TERMS.map(esc).join('|')})(?:s|es|ed)?\\b`;
 // Moves: piece moves, pawn captures, castling, promotions; plain pawn moves only after a move number ("12.e5", "3...d5").
-const MOVE = `(?:\\d+\\.(?:\\.\\.)?\\s?)?(?:[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|[a-h]x[a-h][1-8](?:=[QRBN])?[+#]?|O-O(?:-O)?[+#]?)(?![a-z0-9])|\\d+\\.(?:\\.\\.)?\\s?[a-h][1-8](?:=[QRBN])?[+#]?(?![a-z0-9])`;
+const MOVE = `(?:(?<![A-Za-z0-9])\\d+\\.(?:\\.\\.)?\\s?)?(?:[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|[a-h]x[a-h][1-8](?:=[QRBN])?[+#]?|O-O(?:-O)?[+#]?)(?![a-z0-9])|(?<![A-Za-z0-9])\\d+\\.(?:\\.\\.)?\\s?[a-h][1-8](?:=[QRBN])?[+#]?(?![a-z0-9])`;
 const RE = new RegExp(`(${MOVE})|(${TERM})`, 'gi');
 const lookup = (w: string) => TERMS.find((t) => t.toLowerCase() === w.toLowerCase().replace(/(es|s|ed)$/, '')) ?? TERMS.find((t) => t.toLowerCase() === w.toLowerCase());
 

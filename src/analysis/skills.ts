@@ -150,14 +150,16 @@ function fromMoves(ms: MoveAnalysis[], offset: number, overallPerf: number, anch
   const acc = accOf(ms);
   if (acc === null) return null;
   const perf = accuracyToElo(Math.min(99.5, acc - offset));
-  const diff = Math.max(-700, Math.min(700, perf - overallPerf));
+  // Accuracy differences between kinds of position overstate rating gaps, so
+  // the difference is damped and capped before it is added to your level.
+  const diff = Math.max(-400, Math.min(400, (perf - overallPerf) * 0.6));
   return { rating: Math.round(shrink(anchor + diff, anchor, ms.length, n0)), acc };
 }
 function trend(b: Bucket, offset: number) {
   if (b.recent.length < 12 || b.earlier.length < 12) return null;
   const r = accOf(b.recent)!, e = accOf(b.earlier)!;
   const d = accuracyToElo(Math.min(99.5, r - offset)) - accuracyToElo(Math.min(99.5, e - offset));
-  return Math.round(shrink(d, 0, Math.min(b.recent.length, b.earlier.length), 25));
+  return Math.max(-150, Math.min(150, Math.round(shrink(d * 0.5, 0, Math.min(b.recent.length, b.earlier.length), 40))));
 }
 /** Combine a games-based rating with a training rating, weighted by evidence. */
 function blend(game: { rating: number; n: number } | null, train: { rating: number; n: number } | null): { rating: number; dev: number } | null {

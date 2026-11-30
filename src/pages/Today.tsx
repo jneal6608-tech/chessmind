@@ -22,6 +22,9 @@ import { subscribeQueue, type QueueStatus } from '../services/analysisQueue';
 
 interface Task { label: string; why: string; minutes: number; path: string; icon: string }
 
+/** Lower-case a title for a sentence, but keep chess notation (Nf3, O-O) as it is. */
+const lc = (x: string) => (/[KQRBN][a-h1-8x]|O-O|\d\./.test(x) ? x : x.charAt(0).toLowerCase() + x.slice(1));
+
 function buildPlan(d: AppData, c: CoachState, minutes: number): Task[] {
   const t: Task[] = [];
   const recentLoss = c.recap?.games.filter((g) => g.analysis && scoreFor(g) === 0).pop() ?? d.games.filter((g) => g.analysis && scoreFor(g) === 0 && Date.now() - g.date < 3 * 86400000).pop();
@@ -69,9 +72,9 @@ export function TodayPage() {
     if (!data.games.length) return 'Welcome! Connect your Chess.com account and I\'ll study every game you play: your weak squares, files, openings, endgames and habits. Then we train exactly those.';
     if (r && r.games.length) {
       const rd = r.ratingFrom && r.ratingTo ? r.ratingTo - r.ratingFrom : null;
-      return `Welcome back${name ? ', ' + name : ''}! Since you were last here you played ${r.games.length} game${r.games.length === 1 ? '' : 's'}: ${r.wins} win${r.wins === 1 ? '' : 's'}, ${r.losses} loss${r.losses === 1 ? '' : 'es'}${r.draws ? `, ${r.draws} draw${r.draws === 1 ? '' : 's'}` : ''}${rd ? `, rating ${rd > 0 ? '+' : ''}${rd}` : ''}.${r.avgAccuracy ? ` Accuracy ${r.avgAccuracy.toFixed(0)}%.` : ''} ${coach.weaknesses[0] ? `Today let's work on ${coach.weaknesses[0].title.toLowerCase()}.` : ''}`;
+      return `Welcome back${name ? ', ' + name : ''}! Since you were last here you played ${r.games.length} game${r.games.length === 1 ? '' : 's'}: ${r.wins} win${r.wins === 1 ? '' : 's'}, ${r.losses} loss${r.losses === 1 ? '' : 'es'}${r.draws ? `, ${r.draws} draw${r.draws === 1 ? '' : 's'}` : ''}${rd ? `, rating ${rd > 0 ? '+' : ''}${rd}` : ''}.${r.avgAccuracy ? ` Accuracy ${r.avgAccuracy.toFixed(0)}%.` : ''} ${coach.weaknesses[0] ? `Today let's work on ${lc(coach.weaknesses[0].title)}.` : ''}`;
     }
-    return `Good to see you${name ? ', ' + name : ''}. ${coach.weaknesses[0] ? `Your biggest lever right now: ${coach.weaknesses[0].title.toLowerCase()} (${coach.weaknesses[0].category.toLowerCase()}).` : 'Keep training: the plan below is built from your games.'}`;
+    return `Good to see you${name ? ', ' + name : ''}. ${coach.weaknesses[0] ? `Your biggest lever right now: ${lc(coach.weaknesses[0].title)} (${coach.weaknesses[0].category.toLowerCase()}).` : 'Keep training: the plan below is built from your games.'}`;
   })();
   const levelTxt = `${A} (${coach.skills.anchor.source})`;
   return (
