@@ -38,22 +38,50 @@ export const ARCHETYPES: Archetype[] = [
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
 
+interface Ply { san: string; color: 'w' | 'b'; piece: string; from: string; captured?: string; promotion?: string }
+const board = (fen: string) => fen.slice(0, fen.indexOf(' '));
+const count = (b: string, ch: string) => { let n = 0; for (const x of b) if (x === ch) n++; return n; };
+/** The moves of a game with piece, capture and promotion. Analysed games are read from their
+ *  stored positions (fast); others are replayed with chess.js. */
+function plies(g: GameRecord): Ply[] {
+  const a = g.analysis;
+  if (a && a.moves.length === g.moves.length) {
+    return a.moves.map((m) => {
+      const san = m.san, color = m.color as 'w' | 'b';
+      const piece = san.startsWith('O-O') ? 'k' : /^[KQRBN]/.test(san) ? san[0].toLowerCase() : 'p';
+      let captured: string | undefined;
+      if (san.includes('x')) {
+        const b0 = board(m.fenBefore), b1 = board(m.fenAfter);
+        for (const t of 'pnbrq') { const ch = color === 'w' ? t : t.toUpperCase(); if (count(b1, ch) < count(b0, ch)) { captured = t; break; } }
+        captured ??= 'p';
+      }
+      const promo = san.match(/=([QRBN])/)?.[1]?.toLowerCase();
+      return { san, color, piece, from: m.uci.slice(0, 2), captured, promotion: promo };
+    });
+  }
+  const c = new Chess();
+  const out: Ply[] = [];
+  for (const u of g.moves) { const mv = tryMove(c, u); if (!mv) break; out.push({ san: mv.san, color: mv.color, piece: mv.piece, from: mv.from, captured: mv.captured, promotion: mv.promotion }); }
+  return out;
+}
+
 export function buildStyle(gamesIn: GameRecord[], skills?: SkillReport): StyleProfile {
   const games = gamesIn.filter((g) => !g.startFen || g.startFen === START_FEN).slice(-80);
   let myMoves = 0, captures = 0, checks = 0, pawnStorm = 0, sacs = 0, earlyTrades = 0, castledEarly = 0, castledLong = 0, opposite = 0, queensOff = 0, bookPly = 0, bookN = 0, kingSafeGames = 0;
   const first = { white: {} as Record<string, number>, vsE4: {} as Record<string, number>, vsD4: {} as Record<string, number>, vsOther: {} as Record<string, number> };
   for (const g of games) {
-    const c = new Chess();
     let myCastle: string | null = null, theirCastle: string | null = null, pawnTradesEarly = 0, castleBy = 99, qOffBy = 99;
-    g.moves.forEach((u, i) => {
-      const mv = tryMove(c, u);
-      if (!mv) return;
+    let queens = 2;
+    plies(g).forEach((mv, i) => {
       const mine = mv.color === g.userColor;
       if (i === 0 && mine) first.white[mv.san] = (first.white[mv.san] ?? 0) + 1;
       if (i === 1 && mine) { const op = g.sans[0]; const bucket = op === 'e4' ? first.vsE4 : op === 'd4' ? first.vsD4 : first.vsOther; bucket[mv.san] = (bucket[mv.san] ?? 0) + 1; }
       if (mv.san.startsWith('O-O')) { if (mine) { myCastle = mv.san; castleBy = Math.floor(i / 2) + 1; } else theirCastle = mv.san; }
       if (i < 30 && mv.captured && (mv.piece === 'p' || mv.captured === 'p')) pawnTradesEarly++;
-      if (qOffBy === 99 && !c.board().flat().some((p) => p?.type === 'q')) qOffBy = Math.floor(i / 2) + 1;
+      // Count queens incrementally (scanning the board every move is slow).
+      if (mv.captured === 'q') queens--;
+      if (mv.promotion === 'q') queens++;
+      if (qOffBy === 99 && queens === 0) qOffBy = Math.floor(i / 2) + 1;
       if (!mine) return;
       myMoves++;
       if (mv.captured) captures++;

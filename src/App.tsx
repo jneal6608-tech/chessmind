@@ -9,6 +9,7 @@ import { setSound } from './services/sound';
 import { startSession, subscribeSync, type SyncStatus } from './sync/session';
 import { setAnalysisFlavor } from './engine/browser';
 import { startUpdateChecks, subscribeUpdate } from './services/updates';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 
 // Heavier screens load on demand.
 const TrainPage = lazy(() => import('./pages/Train').then((m) => ({ default: m.TrainPage })));
@@ -75,9 +76,13 @@ export function App() {
     const a = subscribeQueue((q) => setBusy(!!q.gameId)), b = subscribeSync(setSync), c = subscribeUpdate(setUpdate);
     return () => { a(); b(); c(); };
   }, []);
+const active = ALIAS[page] ?? (NAV.some((n) => n.id === page) ? page : 'today');
   useEffect(() => setMore(false), [page]);
-  const active = ALIAS[page] ?? (NAV.some((n) => n.id === page) ? page : 'today');
-  let content;
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => { const on = () => setOnline(true), off = () => setOnline(false); addEventListener('online', on); addEventListener('offline', off); return () => { removeEventListener('online', on); removeEventListener('offline', off); }; }, []);
+  // Tab / history title per screen.
+  useEffect(() => { const n = NAV.find((x) => x.id === active)?.label; document.title = page === 'review' && rest[0] ? 'Game Review · ChessMind' : n && active !== 'today' ? `${n} · ChessMind` : 'ChessMind'; }, [route.join('/')]);
+    let content;
   switch (page) {
     case 'play': content = <PlayPage key={rest.join('/')} route={rest} />; break;
     case 'train': content = <TrainPage route={rest} />; break;
@@ -128,7 +133,8 @@ export function App() {
           A new version of ChessMind is ready. <button className="underline" onClick={() => location.reload()}>Update now</button>
         </div>
       )}
-      <main className="pb-28 lg:pb-8"><Suspense fallback={<div className="p-8"><Spinner /></div>}>{content}</Suspense></main>
+      {!online && <div className="sticky top-0 z-30 bg-ink-800 px-4 py-1.5 text-center text-xs text-ink-200">You're offline. Training and reviews still work; new Chess.com games sync when you're back.</div>}
+      <main className="pb-28 lg:pb-8"><ErrorBoundary resetKey={route.join('/')}><Suspense fallback={<div className="p-8"><Spinner /></div>}>{content}</Suspense></ErrorBoundary></main>
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-ink-800 bg-ink-950/95 backdrop-blur pb-[env(safe-area-inset-bottom)] lg:hidden">
         {NAV.filter((n) => MOBILE.includes(n.id)).map((n) => (
           <a key={n.id} href={`#/${n.id}`} className={`flex flex-col items-center gap-0.5 py-2.5 text-[10px] font-medium ${active === n.id ? 'text-brass-300' : 'text-ink-400'}`}><Icon d={n.icon} />{n.label}</a>

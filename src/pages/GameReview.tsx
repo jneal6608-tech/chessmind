@@ -137,7 +137,7 @@ export function GameReviewPage({ id, ply: plyParam }: { id: string; ply?: string
           {!a ? (
             <Card><div className="flex items-center gap-3 text-sm"><Spinner /> {q?.gameId === game.id ? `Stockfish is reviewing this game… ${q.done}/${q.total} positions` : 'Waiting for analysis…'}</div></Card>
           ) : mode === 'summary' ? (
-            <Summary g={game} keyMoments={keyMoments} onStart={() => goPly(0)} onLearn={() => setMode('learn')} onPick={goPly} />
+            <Summary g={game} allGames={data.games} keyMoments={keyMoments} onStart={() => goPly(0)} onLearn={() => setMode('learn')} onPick={goPly} />
           ) : mode === 'learn' ? (
             <LearnMistakes g={game} list={mistakes} setView={setView} level={level} onExit={() => { setMode('summary'); setView(null); }} />
           ) : (
@@ -190,7 +190,7 @@ export function GameReviewPage({ id, ply: plyParam }: { id: string; ply?: string
 
 // ---------------------------------------------------------------- Summary
 function phaseGrade(acc: number): MoveClass { return acc >= 92 ? 'best' : acc >= 84 ? 'excellent' : acc >= 74 ? 'good' : acc >= 62 ? 'inaccuracy' : 'mistake'; }
-function Summary({ g, keyMoments, onStart, onLearn, onPick }: { g: GameRecord; keyMoments: MoveAnalysis[]; onStart: () => void; onLearn: () => void; onPick: (p: number) => void }) {
+function Summary({ g, keyMoments, onStart, onLearn, onPick, allGames }: { g: GameRecord; keyMoments: MoveAnalysis[]; onStart: () => void; onLearn: () => void; onPick: (p: number) => void; allGames?: GameRecord[] }) {
   const a = g.analysis!;
   const u = g.userColor, o = u === 'w' ? 'b' : 'w';
   const n = (c: 'w' | 'b') => a.moves.filter((m) => m.color === c && m.cls !== 'forced').length;
@@ -202,6 +202,8 @@ function Summary({ g, keyMoments, onStart, onLearn, onPick }: { g: GameRecord; k
     brilliant: count(u, 'brilliant'), great: count(u, 'great'), worstPhase: worstPhase && a.phases[worstPhase].accuracy < 80 ? worstPhase : undefined, opening: g.opening?.name });
   const sh = shadowAgreement(g);
   const mistakes = a.moves.filter((m) => m.color === u && SERIOUS.includes(m.cls)).length;
+  const others = (allGames ?? []).filter((x) => x.analysis && x.id !== g.id).slice(-30);
+  const avgAcc = others.length >= 3 ? others.reduce((t, x) => t + x.analysis!.accuracy[x.userColor], 0) / others.length : null;
   return (
     <>
       <CoachSays mood={sum.mood} text={sum.text} />
@@ -209,7 +211,7 @@ function Summary({ g, keyMoments, onStart, onLearn, onPick }: { g: GameRecord; k
         <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1.5 text-sm items-center">
           <span />
           <span className="label text-center">You</span><span className="label text-center">{g.opponent.name.slice(0, 12)}</span>
-          <span className="text-ink-300">Accuracy</span>
+          <span className="text-ink-300">Accuracy{avgAcc !== null && <span className="block text-[10px] text-ink-500">your average {avgAcc.toFixed(0)}%</span>}</span>
           <span className="text-center text-xl font-semibold tabular-nums">{a.accuracy[u].toFixed(1)}</span><span className="text-center text-xl font-semibold tabular-nums text-ink-300">{a.accuracy[o].toFixed(1)}</span>
           {g.siteAccuracy && <><span className="text-ink-400 text-xs">Chess.com accuracy</span><span className="text-center text-xs tabular-nums">{g.siteAccuracy[u]?.toFixed(1) ?? '—'}</span><span className="text-center text-xs tabular-nums text-ink-400">{g.siteAccuracy[o]?.toFixed(1) ?? '—'}</span></>}
           <span className="text-ink-300">Game rating</span>
@@ -447,7 +449,9 @@ function LearnMistakes({ g, list, setView, level, onExit }: { g: GameRecord; lis
     return (
       <Card className="text-center">
         <CoachSays mood={ok === list.length ? 'cool' : 'happy'} text={`Done! You found ${ok} of ${list.length} on the first try. Missed positions come back in your reviews; similar ones appear in your training.`} />
-        <div className="mt-4 flex justify-center gap-2"><button className="btn" onClick={() => { setI(0); setResults({}); }}>Again</button><button className="btn btn-primary" onClick={onExit}>Back to summary</button></div>
+        <div className="mt-4 flex flex-wrap justify-center gap-2"><button className="btn" onClick={() => { setI(0); setResults({}); }}>Again</button>
+          {list.find((x) => x.tags[0]) && <button className="btn" onClick={() => go(`training/session/weakness/${list.find((x) => x.tags[0])!.tags[0].key}`)}>Practise similar positions</button>}
+          <button className="btn btn-primary" onClick={onExit}>Back to summary</button></div>
       </Card>
     );
   }

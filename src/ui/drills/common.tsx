@@ -1,7 +1,7 @@
 // Shared drill plumbing: a page shell with score dots, and saving each answer
 // as a training attempt (so the Vision / Calculation / Imagination / Language
 // ratings update).
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { attempts as AT } from '../../store/db';
 import { uid } from '../../chess/util';
 import { playSound } from '../../services/sound';
@@ -21,6 +21,16 @@ export function useDrill(theme: string) {
 
 export function DrillShell({ title, back = 'train', backLabel = 'Train', marks, intro, children, right }: { title: string; back?: string; backLabel?: string; marks: boolean[]; intro?: ReactNode; children: ReactNode; right?: ReactNode }) {
   const ok = marks.filter(Boolean).length;
+  // Enter (outside a text box) presses the "Next…" button: drills flow without the mouse.
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || (e.target as HTMLElement).tagName === 'INPUT') return;
+      const b = [...document.querySelectorAll<HTMLButtonElement>('main button.btn-primary')].find((x) => /^(Next|Again)/.test(x.textContent?.trim() ?? '') && !x.disabled);
+      if (b) { e.preventDefault(); b.click(); }
+    };
+    window.addEventListener('keydown', f);
+    return () => window.removeEventListener('keydown', f);
+  }, []);
   return (
     <div className="mx-auto w-full max-w-[1180px] px-2 sm:px-6 py-3 sm:py-6 fade-in">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2 px-2 sm:px-0">

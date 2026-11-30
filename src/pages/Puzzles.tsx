@@ -19,6 +19,7 @@ import { BANK } from '../training/bank';
 import type { Exercise } from '../training/types';
 import { rng } from '../training/drills';
 import { THEME_GUIDE } from '../data/themeGuides';
+import { playSound } from '../services/sound';
 
 const TACTIC = (e: Exercise) => e.source === 'bank' && e.goal !== 'win' && e.goal !== 'draw' && e.solution.length > 0;
 
@@ -36,24 +37,32 @@ function Home({ data }: { data: AppData }) {
   const [best, setBest] = useState<Record<string, number>>({});
   useEffect(() => { kv.get<Record<string, number>>('rushBest').then((b) => setBest(b ?? {})); }, []);
   const pr = coach?.puzzles;
+  const daily = useMemo(() => {
+    const day = Math.floor(Date.now() / 86400000);
+    const level = Math.round((coach?.skills.anchor.rating ?? 1200) / 200) * 200; // stable all day
+    const pool = BANK.filter((e) => TACTIC(e) && Math.abs(e.rating - level) < 250);
+    const src = pool.length ? pool : BANK.filter(TACTIC);
+    return src[day % src.length];
+  }, [coach?.skills.anchor.rating]);
   const themes = Object.keys(THEME_LABEL).filter((t) => BANK.some((e) => e.theme === t && TACTIC(e)));
   const tr = coach?.skills.motifs ?? [];
   return (
     <Page title="Puzzles" subtitle="Rated puzzles move your puzzle rating, Rush is speed, Pressure cooker trains decisions with no time. Every position is engine-verified.">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <Tile accent icon="🧩" title="Rated puzzles" sub="One wrong move fails it. Your rating moves with every first try." value={pr ? `${pr.rating}` : ''} onClick={() => go('puzzles/rated')} />
         <Tile icon="⚡" title="Puzzle Rush" sub="Solve as many as you can. Three strikes." value={best.rush5 ? `best ${best.rush5}` : ''} onClick={() => go('puzzles/rush')} />
         <Tile icon="⏱️" title="Pressure cooker" sub="Each puzzle on a nearly empty clock, with a tick." onClick={() => go('puzzles/pressure')} />
         <Tile icon="🔁" title="Your mistakes" sub="Positions from your own games." onClick={() => go('training/session/mistakes')} />
+        <Tile icon="📅" title="Puzzle of the day" sub="Same one all day; a fresh one tomorrow." value={daily.rating} onClick={() => go(`training/solve/${daily.id}`)} />
       </div>
       {pr && pr.history.length > 1 && <p className="mt-3 text-sm text-ink-300">Puzzle rating {pr.rating} (±{pr.rd}) · best {pr.best} · {pr.games} rated puzzles</p>}
-      <Card className="mt-5" title="Themes" right={<span className="text-xs text-ink-400">learning mode: hints and explanations</span>}>
+      <Card className="mt-5" title="Themes" right={<span className="text-xs text-ink-400">weakest first · learning mode with hints</span>}>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-          {themes.map((t) => {
+          {themes.map((t) => ({ t, r: tr.find((x) => x.key.endsWith(t))?.rating ?? null })).sort((a, b) => (a.r ?? 9999) - (b.r ?? 9999)).map(({ t, r }) => {
             const n = BANK.filter((e) => e.theme === t && TACTIC(e)).length;
-            const r = tr.find((x) => x.key.endsWith(t));
-            return <button key={t} onClick={() => go(`training/session/tactics/${t}`)} className="rounded-xl border border-ink-700 bg-ink-900/50 px-3 py-2.5 text-left hover:border-brass-600">
-              <div className="text-sm font-semibold">{THEME_LABEL[t]}</div><div className="text-[11px] text-ink-400">{n} puzzles{r?.rating ? ` · you ${r.rating}` : ''}</div></button>;
+            const weak = r !== null && coach && r < coach.skills.anchor.rating - 40;
+            return <button key={t} onClick={() => go(`training/session/tactics/${t}`)} className={`rounded-xl border px-3 py-2.5 text-left hover:border-brass-600 ${weak ? 'border-blunder/50 bg-blunder/5' : 'border-ink-700 bg-ink-900/50'}`}>
+              <div className="text-sm font-semibold">{THEME_LABEL[t]}{weak ? <span className="ml-1 text-[10px] text-blunder">weak spot</span> : null}</div><div className="text-[11px] text-ink-400">{n} puzzles{r ? ` · you ${r}` : ''}</div></button>;
           })}
           <button onClick={() => go('training/session/egtactics')} className="rounded-xl border border-ink-700 bg-ink-900/50 px-3 py-2.5 text-left hover:border-brass-600"><div className="text-sm font-semibold">Endgame tactics</div><div className="text-[11px] text-ink-400">studies and endgame shots</div></button>
         </div>
@@ -86,6 +95,9 @@ function Rated({ data, pressure }: { data: AppData; pressure?: boolean }) {
   const [ex, setEx] = useState<Exercise | null>(null);
   const [res, setRes] = useState<(PuzzleOutcome & { delta: number }) | null>(null);
   const [streak, setStreak] = useState(0);
+  // Retrying a missed puzzle is for learning: it doesn't change your rating.
+  const [retryKey, setRetryKey] = useState(0);
+  useEffect(() => setRetryKey(0), [ex?.id]);
   const [session, setSession] = useState({ n: 0, ok: 0, start: rating.rating });
   const weak = useMemo(() => (coach?.skills.motifs ?? []).filter((m) => m.rating !== null && m.rating < (coach?.skills.anchor.rating ?? 0)).map((m) => m.key.slice(3)).map((k) => ({ capture_hanging: 'capture_hanging', mate: 'mate_in_2' } as Record<string, string>)[k] ?? k), [coach]);
   useEffect(() => { setEx(nextPuzzle(data, rating.rating, seen.current, weak, Date.now())); }, []);
@@ -94,7 +106,7 @@ function Rated({ data, pressure }: { data: AppData; pressure?: boolean }) {
   useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && nextRef.current && (e.target as HTMLElement).tagName !== 'INPUT') { e.preventDefault(); nextRef.current(); } }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
   useEffect(() => {
     if (!pressure || !ex || res) return;
-    tick.current = setInterval(() => { try { const c = new AudioContext(); const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 1400; g.gain.value = 0.03; o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + 0.02); setTimeout(() => c.close(), 100); } catch { /* no audio */ } }, 1000);
+    tick.current = setInterval(() => playSound('tick'), 1000);
     return () => { if (tick.current) clearInterval(tick.current); };
   }, [ex?.id, !!res, pressure]);
   if (!ex) return <Page title="Rated puzzles"><Spinner /></Page>;
@@ -122,7 +134,7 @@ function Rated({ data, pressure }: { data: AppData; pressure?: boolean }) {
         <div className="text-right"><div className="text-2xl font-semibold tabular-nums">{rating.rating} {res && <Delta v={res.delta} />}</div><div className="text-[11px] text-ink-400">puzzle rating · session {session.ok}/{session.n} · streak {streak}</div></div>
       </div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
-        <div className="mx-auto w-full max-w-[min(100%,calc(100vh-170px))]"><PuzzleBoard key={ex.id} ex={ex} onDone={done} theme={data.settings.boardTheme} coords={data.settings.showCoords} timeLimitMs={limit} /></div>
+        <div className="mx-auto w-full max-w-[min(100%,calc(100vh-170px))]"><PuzzleBoard key={ex.id + retryKey} ex={ex} onDone={retryKey ? () => undefined : done} theme={data.settings.boardTheme} coords={data.settings.showCoords} timeLimitMs={limit} /></div>
         <div className="space-y-3">
           {!res ? (
             <CoachSays mood="thinking" text={`${ex.prompt.startsWith('Your opponent') ? 'Your opponent just moved.' : ''} Find the best move for ${ex.fen.split(' ')[1] === 'w' ? 'White' : 'Black'}. Puzzle rating ${ex.rating}: +${st.win} if you solve it, ${st.loss} if not.${pressure ? ' The clock is running: decide.' : ''}`} />
@@ -135,6 +147,7 @@ function Rated({ data, pressure }: { data: AppData; pressure?: boolean }) {
               </CoachSays>
               <div className="flex gap-2">
                 <button className="btn btn-primary flex-1" onClick={next}>Next puzzle → <span className="text-[10px] opacity-60">Enter</span></button>
+                {!res.success && <button className="btn" onClick={() => setRetryKey((k) => k + 1)}>Try again</button>}
                 {!res.success && <button className="btn" onClick={() => go(`training/solve/${ex.id}`)}>Learn it</button>}
               </div>
             </>

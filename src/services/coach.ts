@@ -52,21 +52,26 @@ export interface CoachState {
   discoveries: string[];
 }
 
+/** Parts that depend only on your games: recomputed when games change, not after every puzzle. */
+let gameCache: { key: string; map: BoardMap; trees: { w: TreeNode; b: TreeNode }; holes: Hole[]; habits: Habit[]; tilt: Tilt; shadow: ReturnType<typeof shadowTrend> } | null = null;
+const gamesKey = (d: AppData, anchor: number) => `${anchor}|${d.games.length}|${d.games.map((g) => (g.analysis ? g.analysis.analyzedAt : 0)).reduce((a, b) => a + b, 0)}|${d.games[d.games.length - 1]?.id ?? ''}`;
+
 export function computeCoach(d: AppData, site?: SiteRatings, visit?: Visit): CoachState {
   const anchor = pickAnchor(d.games, d.strength.rating, d.settings.ratingPool, site as unknown as Record<string, number | undefined>);
   const skills = computeSkills(d.games, d.attempts, anchor);
-  const map = buildBoardMap(d.games, anchor.rating);
+  const key = gamesKey(d, anchor.rating);
+  if (!gameCache || gameCache.key !== key) {
+    const overall = d.games.length ? d.games.reduce((s, g) => s + (scoreFor(g) ?? 0.5), 0) / d.games.length : 0.5;
+    const trees = { w: buildTree(d.games, 'w'), b: buildTree(d.games, 'b') };
+    gameCache = { key, map: buildBoardMap(d.games, anchor.rating), trees, holes: [...findHoles(trees.w, 'w', overall), ...findHoles(trees.b, 'b', overall)].sort((a, b) => b.weight - a.weight),
+      habits: findHabits(d.games), tilt: tiltReport(d.games), shadow: shadowTrend(d.games) };
+  }
+  const { map, trees, holes, habits, tilt, shadow } = gameCache;
   const style = buildStyle(d.games, skills);
   const recs = recommendOpenings(style, skills);
-  const overall = d.games.length ? d.games.reduce((s, g) => s + (scoreFor(g) ?? 0.5), 0) / d.games.length : 0.5;
-  const trees = { w: buildTree(d.games, 'w'), b: buildTree(d.games, 'b') };
-  const holes = [...findHoles(trees.w, 'w', overall), ...findHoles(trees.b, 'b', overall)].sort((a, b) => b.weight - a.weight);
-  const habits = findHabits(d.games);
   const horizon = calcHorizon(d.games, d.attempts);
-  const tilt = tiltReport(d.games);
   const fc = forecast(d.ratings, anchor.pool, anchor.rating, skills, d.games, d.settings.targetRating);
   const language = languageLevel(d.attempts, anchor.rating, horizon.horizon);
-  const shadow = shadowTrend(d.games);
   const puzzles = puzzleRating(d.attempts, Math.max(600, anchor.rating - 100));
   const recap = visit?.previousSeen ? recapSince(d.games, visit.previousSeen) : null;
   const A = anchor.rating;

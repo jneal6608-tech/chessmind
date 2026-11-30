@@ -7,7 +7,7 @@ import { describeMove, settle, tradeWords } from './teach';
 import { PIECE_NAME } from '../chess/util';
 import { Chess, type Square } from 'chess.js';
 import { lookupOpening } from '../openings/identify';
-import { moveIdeas } from './positional';
+import { moveIdeas, planOf } from './positional';
 
 export interface Comment { headline: string; body: string; better?: string; mood: Mood; tone: string }
 
@@ -44,7 +44,11 @@ export function commentFor(m: MoveAnalysis, user: 'w' | 'b', maxLine = 6): Comme
         body: `${pick(['What a find.', 'A real sacrifice.', 'Bold and correct.'], seed)} ${who === 'You' ? 'You offer' : 'Your opponent offers'} the ${p ? PIECE_NAME[p.type] : 'piece'}, and it works: ${motif ? motif.text : 'the follow-up wins it back with interest'}.` };
     }
     case 'great': return { headline: `${san} is a great move!`, mood: 'happy', tone: 'great', body: `${mine ? 'The only move that keeps your position together' : 'Your opponent found the only good move'}: everything else was much worse. ${idea}` };
-    case 'best': return { headline: `${san} is best.`, mood: mine ? 'happy' : 'neutral', tone: 'best', body: idea };
+    case 'best': {
+      // For good moves, say where the game is heading: the engine's plan in plain words.
+      const plan = m.phase !== 'opening' && m.bestLineUci.length >= 3 ? planOf(m.fenBefore, m.bestLineUci.slice(0, Math.max(3, Math.min(maxLine, 6)))) : null;
+      return { headline: `${san} is best.`, mood: mine ? 'happy' : 'neutral', tone: 'best', body: plan && !idea.includes(plan.text) ? `${idea} ${plan.text}` : idea };
+    }
     case 'excellent': return { headline: `${san} is excellent.`, mood: 'happy', tone: 'excellent', body: `${idea}${better ? ` ${better}` : ''}` };
     case 'good': return { headline: `${san} is good.`, mood: 'neutral', tone: 'good', body: `${idea} ${better ?? ''}`.trim(), better };
     case 'book': {

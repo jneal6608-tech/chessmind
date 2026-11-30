@@ -69,7 +69,19 @@ export function toRecord(g: ChessComGame, username: string): GameRecord | null {
  * (`newestEnd` = 0) it walks back from the newest month until `firstMax`
  * games are found.
  */
-export async function fetchNewGames(username: string, newestEnd: number, f: Fetch = fetch as unknown as Fetch, firstMax = 60, onProgress?: (msg: string) => void): Promise<SyncResult> {
+/** Chess.com asks clients to slow down with 429: wait and try again (up to 3 times). */
+function politely(f: Fetch, wait = (ms: number) => new Promise((r) => setTimeout(r, ms))): Fetch {
+  return async (url) => {
+    for (let i = 0; ; i++) {
+      const r = await f(url);
+      if (r.status !== 429 || i >= 3) return r;
+      await wait(1500 * (i + 1));
+    }
+  };
+}
+
+export async function fetchNewGames(username: string, newestEnd: number, f0: Fetch = fetch as unknown as Fetch, firstMax = 60, onProgress?: (msg: string) => void): Promise<SyncResult> {
+  const f = politely(f0);
   const u = encodeURIComponent(username.trim().toLowerCase());
   const a = await f(`${API}${u}/games/archives`);
   if (a.status === 404) throw new Error(`Chess.com user "${username}" was not found.`);

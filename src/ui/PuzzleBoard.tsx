@@ -72,6 +72,7 @@ export function PuzzleBoard({ ex, onDone, theme, coords, showSolution, timeLimit
   }
   return (
     <div>
+      <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-ink-300"><span className={`h-3 w-3 rounded-full ring-1 ring-ink-500 ${side === 'w' ? 'bg-ink-100' : 'bg-ink-950'}`} />{state === 'intro' ? 'Opponent is moving…' : state === 'done' ? '' : `${side === 'w' ? 'White' : 'Black'} to move`}</div>
       {timeLimitMs ? <div className="mb-2 h-1.5 rounded-full bg-ink-700 overflow-hidden"><div className={`h-full ${left < 5000 ? 'bg-blunder' : 'bg-brass-400'} transition-[width] duration-100`} style={{ width: `${Math.max(0, (left / timeLimitMs) * 100)}%` }} /></div> : null}
       <Board fen={fen} orientation={side === 'w' ? 'white' : 'black'} movable={state === 'solve' ? (side === 'w' ? 'white' : 'black') : 'none'} onMove={move} lastMove={last} arrows={arrows} highlights={hl} theme={theme} coords={coords} blind={blind} />
     </div>

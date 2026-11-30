@@ -13,7 +13,7 @@ import { go } from '../services/router';
 import { saveSettings } from '../store/settings';
 import { syncChessCom, subscribeSync, type SyncStatus } from '../sync/session';
 import { daily as DAILY, type DailySession } from '../store/db';
-import { todayKey, streak } from '../training/daily';
+import { todayKey, activityStreak } from '../training/daily';
 import { principlesFor } from '../data/principles';
 import { gameRating } from '../analysis/ratingModel';
 import { shadowAgreement, SHADOW_TARGET, grade } from '../analysis/insights';
@@ -58,11 +58,17 @@ export function TodayPage() {
   useEffect(() => { DAILY.all().then(setDays); }, [data]);
   useEffect(() => { const a = subscribeSync(setSync), b = subscribeQueue(setQ); return () => { a(); b(); }; }, []);
   useEffect(() => { if (data) setMinutes(String(data.settings.planMinutes)); }, [!!data]);
+  // Plan items you've started today get a tick (kept per day on this device).
+  const [done, setDone] = useState<string[]>([]);
+  const dayKey = `plan-${todayKey()}`;
+  useEffect(() => { try { setDone(JSON.parse(localStorage.getItem(dayKey) ?? '[]')); } catch { /* storage blocked */ } }, [dayKey]);
+  const markDone = (p: string) => { const n = [...new Set([...done, p])]; setDone(n); try { localStorage.setItem(dayKey, JSON.stringify(n)); } catch { /* storage blocked */ } };
   const plan = useMemo(() => (data && coach ? buildPlan(data, coach, Number(minutes)) : []), [data, coach, minutes]);
   if (!data || !coach) return <div className="p-8 flex items-center gap-2 text-ink-300"><Spinner /> Getting your coach ready…</div>;
   const A = coach.skills.anchor.rating;
   const target = data.settings.targetRating;
-  const st = streak(days);
+  const st = activityStreak(data.attempts.map((a) => a.date), days);
+  const trainedToday = data.attempts.some((a) => todayKey(new Date(a.date)) === todayKey());
   const today = days.find((x) => x.date === todayKey());
   const name = data.settings.playerName && data.settings.playerName !== 'You' ? data.settings.playerName : data.settings.chesscomUser || '';
   const r = coach.recap;
@@ -104,8 +110,8 @@ export function TodayPage() {
             <ol className="space-y-2">
               {plan.map((t, i) => (
                 <li key={i}>
-                  <button onClick={() => go(t.path)} className="w-full flex items-center gap-3 rounded-xl bg-ink-900/70 px-3 py-3 text-left hover:bg-ink-800 ring-1 ring-ink-700 hover:ring-brass-600">
-                    <span className="text-xl w-7 text-center">{t.icon}</span>
+                  <button onClick={() => { markDone(t.path); go(t.path); }} className={`w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-ink-800 ring-1 hover:ring-brass-600 ${done.includes(t.path) ? 'bg-good/5 ring-good/30' : 'bg-ink-900/70 ring-ink-700'}`}>
+                    <span className="text-xl w-7 text-center">{done.includes(t.path) ? '✅' : t.icon}</span>
                     <span className="min-w-0 flex-1"><span className="block font-semibold text-sm text-ink-100">{t.label}</span><span className="block text-xs text-ink-400 truncate">{t.why}</span></span>
                     <span className="text-xs text-ink-400 tabular-nums">{t.minutes}′</span>
                     <span className="text-brass-300">›</span>
@@ -114,8 +120,9 @@ export function TodayPage() {
               ))}
             </ol>
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-400">
+              <span className="text-ink-300">{plan.filter((t) => done.includes(t.path)).length}/{plan.length} started today ·</span>
               <button className="btn btn-sm" onClick={() => go('training/session/daily')}>Daily challenge {today?.completedAt ? '✓' : ''}</button>
-              <span>Streak: <b className="text-brass-300">{st} day{st === 1 ? '' : 's'}</b></span>
+              <span>🔥 Streak: <b className="text-brass-300">{st} day{st === 1 ? '' : 's'}</b>{st > 0 && !trainedToday ? ' · train today to keep it' : ''}</span>
             </div>
           </Card>
 
@@ -162,7 +169,7 @@ export function TodayPage() {
               {(['rapid', 'blitz', 'bullet'] as const).map((k) => (
                 <div key={k} className={`rounded-lg p-2 ${coach.skills.anchor.pool === k ? 'bg-brass-500/10 ring-1 ring-brass-600/50' : 'bg-ink-900'}`}>
                   <div className="label !text-[10px]">{k}</div>
-                  <div className="text-lg font-semibold tabular-nums">{coach.site?.[k] ?? '—'}</div>
+                  <div className="text-lg font-semibold tabular-nums">{coach.site?.[k] ?? '—'} {coach.skills.anchor.pool === k && r?.ratingFrom && r.ratingTo ? <Delta v={r.ratingTo - r.ratingFrom} /> : null}</div>
                 </div>
               ))}
             </div>
@@ -224,7 +231,7 @@ function GameRow({ g }: { g: AppData['games'][number] }) {
         <span className="block truncate text-[11px] text-ink-400">{g.opening?.name ?? 'Unknown opening'}{g.timeClass ? ` · ${g.timeClass}` : ''}</span>
       </span>
       <span className="text-right text-xs tabular-nums">
-        {acc !== undefined ? <><span className="block font-semibold text-ink-100">{acc.toFixed(0)}%</span><span className="block text-ink-500">≈{gameRating(acc, moves, g.userElo)}{sh !== null ? ` · ${sh}%` : ''}</span></> : <Spinner />}
+        {acc !== undefined ? <><span className="block font-semibold text-ink-100">{acc.toFixed(0)}%</span><span className="block text-ink-500" title="Estimated game rating · 2500 Shadow (share of your moves a 2500 player would also play)">≈{gameRating(acc, moves, g.userElo)}{sh !== null ? ` · ${sh}% ☽` : ''}</span></> : <Spinner />}
       </span>
     </button>
   );

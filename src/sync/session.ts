@@ -86,4 +86,12 @@ export async function startSession() {
   addEventListener?.('pagehide', () => { clearInterval(beat); void touchVisit(); });
   const s = await getSettings();
   if (s.chesscomUser && s.autoSync) void syncChessCom();
+  // An app left open (or parked on the iPhone home screen) syncs again when you come back to it.
+  document.addEventListener?.('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible') return;
+    const st = await getSyncState();
+    await touchVisit();
+    const cur = await getSettings();
+    if (cur.chesscomUser && cur.autoSync && (!st || Date.now() - st.lastSyncAt > 20 * 60000)) void syncChessCom();
+  });
 }

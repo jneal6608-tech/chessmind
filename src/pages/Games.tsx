@@ -22,13 +22,15 @@ export function GamesPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [tc, setTc] = useState<string>('all');
   const [res, setRes] = useState<string>('all');
+  const [q2, setQ2] = useState('');
   useEffect(() => { analyzeSoon(); const a = subscribeQueue(setQ), b = subscribeSync(setSync); return () => { a(); b(); }; }, []);
   useEffect(() => { getSyncState().then(setSt); }, [sync?.at, data]);
   if (!data) return <Page title="Games"><Spinner /></Page>;
   const classes = [...new Set(data.games.map((g) => g.timeClass ?? (g.source === 'play' ? 'bots' : 'other')))];
   const list = data.games.slice().reverse()
     .filter((g) => tc === 'all' || (g.timeClass ?? (g.source === 'play' ? 'bots' : 'other')) === tc)
-    .filter((g) => res === 'all' || (res === 'win' ? scoreFor(g) === 1 : res === 'loss' ? scoreFor(g) === 0 : scoreFor(g) === 0.5));
+    .filter((g) => res === 'all' || (res === 'win' ? scoreFor(g) === 1 : res === 'loss' ? scoreFor(g) === 0 : scoreFor(g) === 0.5))
+    .filter((g) => !q2.trim() || `${g.opponent.name} ${g.opening?.name ?? ''} ${g.opening?.eco ?? ''}`.toLowerCase().includes(q2.trim().toLowerCase()));
   const user = data.settings.chesscomUser;
   return (
     <Page title="Games" subtitle={user ? <>Synced with Chess.com as <b className="text-ink-100">{user}</b>{st?.lastSyncAt ? ` · last checked ${fmtDate(st.lastSyncAt)} ${new Date(st.lastSyncAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : ''}. New games are pulled in every time you open the app.</> : 'Connect Chess.com in Settings (or on Today) and your games arrive automatically.'}
@@ -43,6 +45,8 @@ export function GamesPage() {
       <div className="mb-3 flex flex-wrap gap-2">
         <Segmented value={tc} onChange={setTc} options={[{ value: 'all', label: 'All' }, ...classes.map((c) => ({ value: c, label: c[0].toUpperCase() + c.slice(1) }))]} />
         <Segmented value={res} onChange={setRes} options={[{ value: 'all', label: 'Any result' }, { value: 'win', label: 'Wins' }, { value: 'loss', label: 'Losses' }, { value: 'draw', label: 'Draws' }]} />
+        <input className="input !w-56" placeholder="Search opponent or opening" value={q2} onChange={(e) => setQ2(e.target.value)} />
+        <span className="self-center text-xs text-ink-400">{list.length} game{list.length === 1 ? '' : 's'}</span>
       </div>
       {!list.length ? <Empty>No games here yet. <a className="text-brass-300 underline" href="#/play">Play a game</a> or connect Chess.com.</Empty> : (
         <div className="card divide-y divide-ink-700 overflow-hidden">

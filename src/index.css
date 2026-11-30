@@ -138,3 +138,7 @@ body {
 .shake { animation: shake .25s ease-in-out 2; }
 @keyframes pop { from { transform: scale(.85); opacity: .4; } to { transform: scale(1); opacity: 1; } }
 .pop { animation: pop .2s ease-out; }
+
+/* iPhone: 16px inputs stop Safari zooming in on focus; no grey tap flash; no double-tap zoom on controls. */
+@media (max-width: 640px) { .input { font-size: 16px; } }
+button, a, .btn, .chip { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }

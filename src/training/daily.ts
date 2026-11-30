@@ -37,3 +37,13 @@ export function streak(days: DailySession[], today = todayKey()): number {
   for (;;) { if (done.has(todayKey(d))) { n++; d.setDate(d.getDate() - 1); } else break; }
   return n;
 }
+
+/** Training streak: consecutive days with any training (puzzles, drills, lessons, reviews) or a finished daily challenge. */
+export function activityStreak(attemptDates: number[], days: DailySession[], today = new Date()): number {
+  const active = new Set([...attemptDates.map((t) => todayKey(new Date(t))), ...days.filter((x) => x.completedAt).map((x) => x.date)]);
+  const d = new Date(today);
+  if (!active.has(todayKey(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (active.has(todayKey(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
