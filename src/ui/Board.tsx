@@ -22,6 +22,8 @@ export interface BoardProps {
   animation?: boolean;
   /** A label bubble in the top-right corner of a square (e.g. the move just played: "??", "!", "★"). */
   badge?: { square: string; cls: string; glyph: string; title?: string };
+  /** Blindfold level: 1 ghost pieces, 2 only kings, 3 no pieces. */
+  blind?: 0 | 1 | 2 | 3;
 }
 
 const BRUSH: Record<string, string> = { green: 'green', red: 'red', blue: 'blue', yellow: 'yellow' };
@@ -106,7 +108,7 @@ export function Board(p: BoardProps) {
   const ranks = white ? '87654321' : '12345678';
   const showCoords = p.coords ?? true;
   const shell = (
-    <div className={`board-shell theme-${p.theme ?? 'walnut'}`}>
+    <div className={`board-shell theme-${p.theme ?? 'walnut'}${p.blind ? ` blind-${p.blind}` : ''}`}>
       <div ref={el} className="cg-wrap" />
       {p.badge && (() => {
         const f = p.badge.square.charCodeAt(0) - 97, r = Number(p.badge.square[1]) - 1;

@@ -84,6 +84,8 @@ export const games = {
   all: async () => (await (await db()).getAllFromIndex('games', 'date')),
   get: async (id: string) => (await db()).get('games', id),
   put: async (g: GameRecord) => { await (await db()).put('games', g); notify(); },
+  /** Many games in one transaction, one change notification. */
+  putMany: async (gs: GameRecord[]) => { const tx = (await db()).transaction('games', 'readwrite'); for (const g of gs) tx.store.put(g); await tx.done; notify(); },
   del: async (id: string) => { await (await db()).delete('games', id); notify(); },
 };
 export const exercises = {
@@ -140,7 +142,7 @@ export async function exportAll(): Promise<string> {
     if (s === 'kv') {
       const keys = await d.getAllKeys('kv');
       const vals = await d.getAll('kv');
-      out.kv = Object.fromEntries(keys.map((k, i) => [k, vals[i]]).filter(([k]) => k !== 'apiKey'));
+      out.kv = Object.fromEntries(keys.map((k, i) => [k, vals[i]]).filter(([k]) => k !== 'apiKey' && k !== 'lichessToken'));
     } else out[s] = await d.getAll(s);
   }
   return JSON.stringify(out);
@@ -156,17 +158,66 @@ export async function importAll(json: string, mode: 'merge' | 'replace' = 'merge
     if (s === 'kv') {
       for (const [k, v] of Object.entries(data.kv as Record<string, unknown>)) {
         // Lesson progress is merged, so importing a backup never loses lessons done on this device.
-        if (k === 'lessons' && mode === 'merge') {
-          const cur = ((await tx.store.get('lessons' as never)) ?? {}) as Record<string, never>;
-          await tx.store.put(mergeLessons(cur, v as Record<string, never>) as never, k as never);
+        if (mode === 'merge') {
+          const cur = await tx.store.get(k as never);
+          const merged = mergeKv(k, cur, v);
+          if (merged !== undefined) await tx.store.put(merged as never, k as never);
         } else await tx.store.put(v as never, k as never);
       }
     }
-    else for (const v of data[s] as unknown[]) await tx.store.put(v as never);
+    else for (const v of data[s] as unknown[]) {
+      if (mode === 'merge' && (s === 'games' || s === 'srs')) {
+        const key = s === 'games' ? (v as GameRecord).id : (v as SrsCard).exerciseId;
+        const cur = await tx.store.get(key as never) as unknown;
+        if (cur && !preferIncoming(s, cur, v)) continue;
+      }
+      await tx.store.put(v as never);
+    }
     await tx.done;
   }
   notify();
 }
+/**
+ * Merging a backup from another device: progress is combined, but things that
+ * belong to THIS device (its settings, its visit history) are kept.
+ * Returns undefined to keep the current value.
+ */
+/** For the same game / review card on both devices: keep the more complete or more recent one. */
+export function preferIncoming(store: 'games' | 'srs', cur: unknown, inc: unknown): boolean {
+  if (store === 'games') {
+    const c = cur as GameRecord, i = inc as GameRecord;
+    if (!i.analysis) return false;
+    if (!c.analysis) return true;
+    return i.analysis.version > c.analysis.version || (i.analysis.version === c.analysis.version && i.analysis.depth > c.analysis.depth);
+  }
+  return ((inc as SrsCard).last ?? 0) > ((cur as SrsCard).last ?? 0);
+}
+
+export function mergeKv(key: string, cur: unknown, inc: unknown): unknown {
+  type R = Record<string, unknown>;
+  if (inc === undefined || inc === null) return undefined;
+  if (cur === undefined || cur === null) return key === 'visit' || key === 'lastBackup' ? undefined : inc;
+  switch (key) {
+    case 'lessons': return mergeLessons(cur as never, inc as never);
+    case 'visit': case 'lastBackup': case 'liveGame': case 'playSetup': return undefined;
+    case 'settings': {
+      const c = cur as R, i = inc as R;
+      // Keep this device's settings; fill in your Chess.com name and aliases if this device lacks them.
+      return { ...i, ...c, chesscomUser: c.chesscomUser || i.chesscomUser, aliases: [...new Set([...((c.aliases as string[]) ?? []), ...((i.aliases as string[]) ?? [])])] };
+    }
+    case 'sync': { const c = cur as R, i = inc as R; return c.username === i.username ? ((Number(i.newestEnd) || 0) > (Number(c.newestEnd) || 0) ? i : c) : c; }
+    case 'rushBest': { const c = cur as Record<string, number>, i = inc as Record<string, number>; const o = { ...c }; for (const [k2, v] of Object.entries(i)) o[k2] = Math.max(o[k2] ?? 0, v); return o; }
+    case 'exams': return { ...(inc as R), ...(cur as R) };
+    case 'blindLevel': return Math.max(Number(cur) || 1, Number(inc) || 1);
+    case 'woodpecker': {
+      // Keep the set with more solved answers.
+      const n = (w: unknown) => ((w as { cycles?: { results: R }[] })?.cycles ?? []).reduce((t, c) => t + Object.keys(c.results).length, 0);
+      return n(inc) > n(cur) ? inc : cur;
+    }
+    default: return inc;
+  }
+}
+
 export async function wipeAll() {
   const d = await db();
   for (const s of STORES) await d.clear(s);

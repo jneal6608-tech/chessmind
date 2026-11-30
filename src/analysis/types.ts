@@ -97,6 +97,17 @@ export interface GameRecord {
   analysis?: GameAnalysis;
   takebacks?: number;
   userElo?: number;
+  /** Where an imported game came from, its id there (dedupe), and its link. */
+  site?: 'chesscom' | 'lichess';
+  externalId?: string;
+  url?: string;
+  /** bullet | blitz | rapid | daily | classical */
+  timeClass?: string;
+  rated?: boolean;
+  /** Clock left after each ply (ms), when the PGN has [%clk] comments. */
+  clocks?: number[];
+  /** The site's own accuracy numbers, when it published them (Chess.com Game Review). */
+  siteAccuracy?: { w?: number; b?: number };
   /** Opening-line practice: the line the bot followed, and where you left it (ply, book move, your move). */
   book?: { lineId: string; name: string; plies: number; deviated?: { ply: number; book: string; played: string } };
 }

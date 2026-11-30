@@ -4,7 +4,13 @@ import { Explained } from '../ui/Explained';
 import { useEffect, useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Board } from '../ui/Board';
+import { Solver } from '../ui/Solver';
+import { GuessMaster } from '../ui/GuessMaster';
 import { Page, Card, Empty, Spinner, Segmented, Modal, ResultBadge } from '../ui/common';
+import { useCoach, type CoachState } from '../services/coach';
+import { MiniBoard } from '../ui/MiniBoard';
+import type { TreeNode } from '../analysis/repertoire';
+import { fetchMasters, fetchAtLevel, ratingBuckets, speedsFor, scoreFor, ExplorerError, type Explorer } from '../services/explorer';
 import { useAppData, type AppData } from '../services/data';
 import { COURSES, type Course } from '../data/repertoire';
 import { repertoire as REP, attempts, srs, type RepertoireLine } from '../store/db';
@@ -56,11 +62,14 @@ export function OpeningsPage({ route }: { route: string[] }) {
   if (route[0] === 'course' && route[1]) return <CourseView data={data} id={route[1]} />;
   if (route[0] === 'practice' && route[1]) return <PracticeView data={data} lineId={route[1]} />;
   if (route[0] === 'learn' && route[1]) return <LearnView key={route[1]} data={data} lineId={route[1]} />;
-  return <OpeningsHome data={data} />;
+  if (route[0] === 'guess' && route[1]) return <GuessMaster key={route[1]} data={data} id={route[1]} startPly={Number(route[2]) || 0} color={(route[3] as 'w' | 'b') ?? 'w'} />;
+  if (route[0] === 'hole' && route[1] && route[2] !== undefined) return <HoleDrill key={route[2]} data={data} color={route[1] as 'w' | 'b'} uci={decodeURIComponent(route[2])} />;
+  return <OpeningsHome data={data} initial={route[0] === 'mine' ? 'yours' : route[0] === 'courses' ? 'courses' : undefined} />;
 }
 
-function OpeningsHome({ data }: { data: AppData }) {
-  const [tab, setTab] = useState<'courses' | 'mine' | 'stats'>('courses');
+function OpeningsHome({ data, initial }: { data: AppData; initial?: 'yours' | 'courses' }) {
+  const [tab, setTab] = useState<'foryou' | 'yours' | 'courses' | 'mine' | 'stats'>(initial ?? 'foryou');
+  const coach = useCoach(data);
   const [builder, setBuilder] = useState(false);
   const recs = recommendCourses(data);
   const perf = useMemo(() => openingPerformance(data), [data]);
@@ -71,11 +80,13 @@ function OpeningsHome({ data }: { data: AppData }) {
   return (
     <Page title="Openings" subtitle="Learn a small repertoire by its ideas, practise it until it is automatic, and see how each opening actually works out in your games."
       actions={<button className="btn" onClick={() => setBuilder(true)}>+ Add a line</button>}>
-      <div className="mb-4"><Segmented value={tab} onChange={setTab} options={[{ value: 'courses', label: 'Courses' }, { value: 'mine', label: 'My repertoire' }, { value: 'stats', label: 'Performance' }]} /></div>
+      <div className="mb-4"><Segmented value={tab} onChange={setTab} options={[{ value: 'foryou', label: 'For you' }, { value: 'yours', label: 'Your lines' }, { value: 'courses', label: 'Courses' }, { value: 'mine', label: 'My repertoire' }, { value: 'stats', label: 'Performance' }]} /></div>
+      {tab === 'foryou' && coach && <ForYou c={coach} />}
+      {tab === 'yours' && coach && <YourLines c={coach} theme={data.settings.boardTheme} />}
       {tab === 'courses' && (
         <>
-          <Card className="mb-5 card-hi" title="Recommended for you">
-            <div className="grid gap-3 md:grid-cols-3">
+          <Card className="mb-5 card-hi" title="Quick picks">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               {recs.map((r) => { const c = COURSES.find((x) => x.id === r.id)!; return (
                 <a key={r.id} href={`#/openings/course/${c.id}`} className="rounded-xl border border-brass-600/50 bg-brass-500/5 p-3 hover:border-brass-400">
                   <div className="font-semibold">{c.name} <span className="text-xs text-ink-400">as {c.color === 'w' ? 'White' : 'Black'}</span></div>
@@ -91,7 +102,7 @@ function OpeningsHome({ data }: { data: AppData }) {
             <span className="mx-1 text-ink-600">|</span>
             {['all', 'light', 'medium', 'heavy'].map((v) => <button key={v} onClick={() => setFTheory(v)} className={`chip !py-1 ${fTheory === v ? 'text-brass-300 border-brass-600' : ''}`}>{v === 'all' ? 'Any theory' : `${v} theory`}</button>)}
           </div>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {shown.map((c) => {
               const lines = c.lines.map((l) => l.id);
               const practised = lines.filter((id) => data.cards.get(`line:${id}`)?.lastSuccess).length;
@@ -119,7 +130,7 @@ function MyRepertoire({ data, onAdd }: { data: AppData; onAdd: () => void }) {
   const lines = data.repertoire;
   if (!lines.length) return <Empty>Your personal repertoire is empty. Add lines from a course ("Add to my repertoire") or record your own with <button className="underline text-brass-300" onClick={onAdd}>+ Add a line</button>.</Empty>;
   return (
-    <div className="grid gap-5 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
       {(['w', 'b'] as const).map((col) => (
         <Card key={col} title={`As ${col === 'w' ? 'White' : 'Black'}`}>
           <div className="space-y-2">
@@ -470,6 +481,208 @@ function LearnView({ data, lineId }: { data: AppData; lineId: string }) {
             )}
           </Card>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- For you
+const REC_TITLE: Record<string, [string, string]> = {
+  fix: ['Fix or replace', 'Openings you play that cost you points, with what to do about them.'],
+  keep: ['Keep playing', 'Your best openings: they work for you.'],
+  fit: ['Fits your style', 'New openings that match how you already play.'],
+  stretch: ['Stretch picks', 'Outside your usual style, but your strengths say you would handle them well.'],
+};
+function ForYou({ c }: { c: CoachState }) {
+  const groups = (['fix', 'keep', 'fit', 'stretch'] as const).map((k) => ({ k, list: c.recs.filter((r) => r.kind === k) })).filter((g) => g.list.length);
+  if (!groups.length) return <Empty>Recommendations appear once a few of your games are analysed.</Empty>;
+  return (
+    <div className="space-y-5 mb-6">
+      <p className="text-sm text-ink-300">Your style: <b className="text-ink-100">{c.style.mirror?.archetype.name ?? 'still forming'}</b>{c.style.sharpEdge !== null ? ` · ${c.style.sharpEdge >= 40 ? 'stronger in sharp positions' : c.style.sharpEdge <= -40 ? 'stronger in quiet positions' : 'balanced between sharp and quiet'}` : ''}.</p>
+      {groups.map((g) => (
+        <section key={g.k}>
+          <h2 className="h-display text-lg">{REC_TITLE[g.k][0]}</h2>
+          <p className="text-xs text-ink-400 mb-2">{REC_TITLE[g.k][1]}</p>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {g.list.map((r) => {
+              const course = COURSES.find((x) => x.id === r.courseId);
+              return (
+                <div key={r.kind + r.name + r.color} className={`rounded-xl border p-3.5 ${g.k === 'fix' ? 'border-blunder/40 bg-blunder/5' : g.k === 'keep' ? 'border-good/40 bg-good/5' : g.k === 'stretch' ? 'border-great/40 bg-great/5' : 'border-brass-600/50 bg-brass-500/5'}`}>
+                  <div className="flex items-baseline justify-between gap-2"><span className="font-semibold">{r.name}</span><span className="chip">{r.color === 'w' ? 'White' : 'Black'}{r.rating ? ` · ${r.rating}` : ''}</span></div>
+                  <p className="mt-1 text-xs text-ink-300 leading-relaxed"><Explained text={r.why} /></p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {course && <a className="btn btn-sm btn-primary" href={`#/openings/course/${course.id}`}>Open course</a>}
+                    {course && <a className="btn btn-sm" href={`#/play/line/${course.lines[0].id}`}>Play it vs a bot</a>}
+                    {g.k === 'fix' && <button className="btn btn-sm" onClick={() => go('openings/mine')}>See where it goes wrong</button>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Your lines (tree from your games)
+function YourLines({ c, theme, pool }: { c: CoachState; theme: string; pool?: string }) {
+  const [color, setColor] = useState<'w' | 'b'>('w');
+  const [path, setPath] = useState<string[]>([]);
+  const root = c.trees[color];
+  // Follow the path through your games' tree; past it (via the explorer) there is no node.
+  let node: TreeNode | null = root;
+  for (const s of path) node = node?.children.find((x) => x.path[x.path.length - 1] === s) ?? null;
+  const { fen, uci } = useMemo(() => { const ch = new Chess(); const u: string[] = []; for (const s of path) { try { u.push(ch.move(s).lan); } catch { break; } } return { fen: ch.fen(), uci: u }; }, [path.join(' ')]);
+  const holes = c.holes.filter((h) => h.color === color);
+  const lines = c.skills.lines.filter((l) => l.color === color);
+  const A = c.skills.anchor.rating;
+  const myTurn = (path.length % 2 === 0) === (color === 'w');
+  const name = node?.name ?? lookupOpening(fen)?.name;
+  return (
+    <div className="mb-6 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented value={color} onChange={(v) => { setColor(v); setPath([]); }} options={[{ value: 'w', label: 'As White' }, { value: 'b', label: 'As Black' }]} />
+          <div className="flex flex-wrap items-center gap-1 text-sm font-mono">
+            <button className="chip" onClick={() => setPath([])}>start</button>
+            {path.map((s, i) => <button key={i} className="chip" onClick={() => setPath(path.slice(0, i + 1))}>{i % 2 === 0 ? `${i / 2 + 1}.` : ''}{s}</button>)}
+            {path.length > 0 && <button className="chip" onClick={() => setPath(path.slice(0, -1))} aria-label="Back one move">↶</button>}
+          </div>
+        </div>
+        <Card title={name ?? (path.length ? path.join(' ') : 'Starting position')} right={<span className="text-xs text-ink-400">{node ? `${node.games} of your games · ${Math.round(node.score * 100)}%` : 'not in your games yet'}</span>}>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[220px_1fr]">
+            <div className="mx-auto w-full max-w-[240px]"><MiniBoard fen={fen} orientation={color === 'w' ? 'white' : 'black'} theme={theme} coords={false} /></div>
+            <div>
+              <div className="label mb-1">{myTurn ? 'Your moves here' : 'What your opponents play against you'}</div>
+              <div className="divide-y divide-ink-800">
+                {(node?.children ?? []).map((ch) => {
+                  const san = ch.path[ch.path.length - 1];
+                  const ym = node!.yourMoves[san];
+                  const loss = ym ? ym.loss / ym.n : 0;
+                  return (
+                    <button key={san} onClick={() => setPath(ch.path)} className="w-full flex items-center justify-between gap-2 py-1.5 text-left hover:bg-ink-800/60 rounded px-1">
+                      <span className="font-mono font-semibold">{san}</span>
+                      <span className="flex-1 mx-2 h-1.5 rounded-full bg-ink-700 overflow-hidden"><span className="block h-full bg-brass-400" style={{ width: `${(ch.games / Math.max(1, node!.games)) * 100}%` }} /></span>
+                      <span className="text-xs tabular-nums text-ink-300 w-28 text-right">{ch.games}× · {Math.round(ch.score * 100)}%{myTurn && ym && loss >= 5 ? <span className="text-blunder"> · −{loss.toFixed(0)}%</span> : ''}</span>
+                    </button>
+                  );
+                })}
+                {!node?.children.length && <p className="text-xs text-ink-500 py-2">{node ? "End of your games' opening phase here." : 'Explore on: the statistics below show how masters and players at your level continue.'}</p>}
+              </div>
+              {path.length > 0 && <a className="btn btn-sm mt-3" href={`#/play/moves/${encodeURIComponent(uci.join(','))}/${encodeURIComponent(path.slice(-3).join(' '))}/${color}`}>Play from here vs a bot</a>}
+            </div>
+          </div>
+        </Card>
+        <ExplorerPanel fen={fen} color={color} anchor={A} pool={pool ?? c.skills.anchor.pool} faced={node ? node.children.map((x) => x.path[x.path.length - 1]) : []} yourMove={myTurn && node ? Object.entries(node.yourMoves).sort((a, b) => b[1].n - a[1].n)[0]?.[0] : undefined}
+          onMove={(san) => setPath([...path, san])} uciPath={uci} sanPath={path} />
+      </div>
+      <div className="space-y-4">
+        <Card title="Holes to fix">
+          {holes.length ? <ul className="space-y-2">{holes.slice(0, 8).map((h) => (
+            <li key={h.kind + h.path.join()} className="text-sm"><Explained text={h.text} /> <button className="text-brass-300 text-xs ml-1" onClick={() => go(`openings/hole/${h.color}/${encodeURIComponent(h.uciPath.join(','))}`)}>drill →</button></li>
+          ))}</ul> : <p className="text-sm text-ink-400">No holes found as {color === 'w' ? 'White' : 'Black'}.</p>}
+        </Card>
+        <Card title="Your lines, rated">
+          {lines.length ? <div className="divide-y divide-ink-800">{lines.slice(0, 15).map((l) => (
+            <div key={l.key} className="flex items-center justify-between gap-2 py-1.5 text-sm"><span className="truncate">{l.label}</span><span className="flex items-center gap-2 shrink-0"><span className="text-[11px] text-ink-500">{l.samples}g · {Math.round((l.score ?? 0) * 100)}%</span><span className={`tabular-nums font-semibold ${l.rating! >= A + 40 ? 'text-good' : l.rating! <= A - 40 ? 'text-blunder' : ''}`}>{l.rating}</span></span></div>
+          ))}</div> : <p className="text-sm text-ink-400">No games as {color === 'w' ? 'White' : 'Black'} yet.</p>}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+/** What masters and players at your level play here, with master games to replay. */
+function ExplorerPanel({ fen, color, anchor, pool, faced, yourMove, onMove, uciPath, sanPath }: { fen: string; color: 'w' | 'b'; anchor: number; pool?: string; faced: string[]; yourMove?: string; onMove: (san: string) => void; uciPath: string[]; sanPath: string[] }) {
+  const [tab, setTab] = useState<'level' | 'masters'>('level');
+  const [res, setRes] = useState<Explorer | null>(null);
+  const [err, setErr] = useState<ExplorerError | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let off = false;
+    setBusy(true); setErr(null);
+    (tab === 'masters' ? fetchMasters(fen) : fetchAtLevel(fen, anchor, pool))
+      .then((r) => { if (!off) setRes(r); })
+      .catch((e) => { if (!off) { setRes(null); setErr(e instanceof ExplorerError ? e : new ExplorerError(String(e), 'other')); } })
+      .finally(() => { if (!off) setBusy(false); });
+    return () => { off = true; };
+  }, [fen, tab, anchor, pool]);
+  const side = fen.split(' ')[1] as 'w' | 'b';
+  const myTurn = side === color;
+  const buckets = ratingBuckets(anchor);
+  const levelLabel = `${buckets[0]}–${(buckets[1] ?? buckets[0]) + 199} ${speedsFor(pool).join('/')}`;
+  const shown = (res?.moves ?? []).filter((m) => m.total > 0);
+  const top = shown[0];
+  return (
+    <Card title="Opening explorer" right={<Segmented value={tab} onChange={setTab} options={[{ value: 'level', label: 'Your level' }, { value: 'masters', label: 'Masters' }]} />}>
+      <p className="text-xs text-ink-400 mb-2">{tab === 'level' ? `Lichess games of players rated ${levelLabel}: what you will actually meet.` : 'Over-the-board games of players rated 2200+.'} {res ? `${res.total.toLocaleString()} games.` : ''}</p>
+      {busy && <p className="text-sm flex items-center gap-2"><Spinner /> Loading…</p>}
+      {err && <p className="text-sm text-mistake">{err.message} {err.kind === 'token' && <a className="underline" href="#/settings">Settings</a>}</p>}
+      {!busy && res && !shown.length && <p className="text-sm text-ink-400">No games from this position{tab === 'masters' ? ' at master level' : ' at your level'}.</p>}
+      {!busy && shown.length > 0 && (
+        <>
+          {myTurn && yourMove && top && tab === 'masters' && top.san !== yourMove && <p className="mb-2 text-sm">Masters mostly play <b className="font-mono">{top.san}</b> here; you usually play <b className="font-mono">{yourMove}</b>.</p>}
+          <div className="divide-y divide-ink-800">
+            {shown.slice(0, 10).map((m) => {
+              const pct = res!.total ? m.total / res!.total : 0;
+              const sc = scoreFor(m, side);
+              const notFaced = tab === 'level' && !myTurn && pct >= 0.08 && !faced.includes(m.san);
+              return (
+                <div key={m.uci} className="flex items-center gap-2 py-1.5">
+                  <button className="w-16 text-left font-mono font-semibold hover:text-brass-300" onClick={() => onMove(m.san)}>{m.san}</button>
+                  <span className="w-10 text-right text-xs tabular-nums text-ink-400">{Math.round(pct * 100)}%</span>
+                  <span className="flex-1 flex h-2.5 overflow-hidden rounded-full" title={`White ${m.white} · draws ${m.draws} · Black ${m.black}`}>
+                    <span className="bg-ink-100" style={{ width: `${(m.white / m.total) * 100}%` }} /><span className="bg-ink-500" style={{ width: `${(m.draws / m.total) * 100}%` }} /><span className="bg-ink-950 ring-1 ring-inset ring-ink-600" style={{ width: `${(m.black / m.total) * 100}%` }} />
+                  </span>
+                  <span className={`w-12 text-right text-xs tabular-nums ${sc >= 0.55 ? 'text-good' : sc <= 0.45 ? 'text-blunder' : 'text-ink-300'}`} title="Score for the side that plays this move">{Math.round(sc * 100)}%</span>
+                  {notFaced && <a className="chip !text-[10px] text-mistake border-mistake/50 hover:border-mistake" title="Common at your level, but you haven't faced it yet: prepare" href={`#/play/moves/${encodeURIComponent([...uciPath, m.uci].join(','))}/${encodeURIComponent([...sanPath, m.san].slice(-3).join(' '))}/${color}`}>prepare</a>}
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-[11px] text-ink-500">Tap a move to follow it. Bar: White wins / draws / Black wins. "prepare" = common at your level but not yet in your games: play it against a bot.</p>
+        </>
+      )}
+      {tab === 'masters' && !busy && res && res.topGames.length > 0 && (
+        <div className="mt-3">
+          <div className="label mb-1">Guess the master's move</div>
+          <div className="space-y-1">{res.topGames.slice(0, 6).map((g) => (
+            <a key={g.id} href={`#/openings/guess/${g.id}/${sanPath.length}/${color}`} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-ink-800">
+              <span className="truncate">{g.white.name} ({g.white.rating}) – {g.black.name} ({g.black.rating})</span>
+              <span className="text-xs text-ink-400 shrink-0">{g.year ?? ''} · {g.winner === 'white' ? '1-0' : g.winner === 'black' ? '0-1' : '½'}</span>
+            </a>
+          ))}</div>
+          <p className="mt-1 text-[11px] text-ink-500">Replay a master game from this position: you guess every move of {color === 'w' ? 'White' : 'Black'}, and the coach scores your choices.</p>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Drill a repertoire hole: the position from your games, find the right move. */
+function HoleDrill({ data, color, uci }: { data: AppData; color: 'w' | 'b'; uci: string }) {
+  const coach = useCoach(data);
+  const ucis = uci.split(',').filter(Boolean);
+  const fen = useMemo(() => { const c = new Chess(); for (const u of ucis) tryMove(c, u); return c.fen(); }, [uci]);
+  const hole = coach?.holes.find((h) => h.color === color && h.uciPath.join(',') === uci);
+  const fixUci = useMemo(() => { if (!hole?.fix) return null; try { return new Chess(fen).move(hole.fix).lan; } catch { return null; } }, [hole?.fix, fen]);
+  const myTurn = new Chess(fen).turn() === color;
+  const [saved, setSaved] = useState(false);
+  const san = useMemo(() => { const c = new Chess(); return ucis.map((u) => tryMove(c, u)?.san ?? u); }, [uci]);
+  return (
+    <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-6 py-3 sm:py-6 fade-in">
+      <a href="#/openings/mine" className="text-xs text-ink-400">← Your lines</a>
+      <h1 className="h-display text-xl sm:text-2xl">Repertoire hole</h1>
+      <p className="text-sm text-ink-300 font-mono">{san.map((s, i) => `${i % 2 === 0 ? `${i / 2 + 1}.` : ''}${s}`).join(' ')}</p>
+      {hole && <p className="mt-1 text-sm text-ink-200 max-w-3xl"><Explained text={hole.text} /></p>}
+      <div className="mt-3">
+        {myTurn && fixUci && <div className="mb-3 flex flex-wrap items-center gap-2">
+          <button className="btn btn-sm" disabled={saved} onClick={async () => { await REP.put({ id: uid(), color, name: `Fix: ${san.slice(-3).join(' ')} ${hole?.fix ?? ''}`.trim(), moves: [...ucis, fixUci], source: 'custom', created: Date.now() }); setSaved(true); }}>{saved ? '✓ Added to My repertoire' : '+ Add this line to My repertoire'}</button>
+          <span className="text-xs text-ink-400">It then comes back for practice with spaced repetition.</span></div>}
+        {myTurn && fixUci ? <Solver ex={{ id: `hole-${color}-${uci}`, source: 'game', kind: 'opening', theme: 'opening', fen, solution: [fixUci], rating: 1200, phase: 'opening', prompt: 'This position comes up in your games. Find the move to play here.', explanation: hole?.text ?? '', goal: 'best', tolerance: 4, title: 'Repertoire hole' }} mode="opening" />
+          : <Card><p className="text-sm">This is a line where your results are poor. Play it out against a bot that steers into it, with Coach mode on, and review the game afterwards.</p>
+            <a className="btn btn-primary mt-3" href={`#/play/moves/${encodeURIComponent(uci)}/${encodeURIComponent(san.slice(-3).join(' '))}/${color}`}>Play this line vs a bot</a></Card>}
       </div>
     </div>
   );

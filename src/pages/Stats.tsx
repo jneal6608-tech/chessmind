@@ -20,6 +20,9 @@ const AXIS = { stroke: '#6b7385', fontSize: 11, tickLine: false, axisLine: false
 const GRID = <CartesianGrid stroke="#252932" vertical={false} />;
 const TT = { contentStyle: { background: '#16181d', border: '1px solid #333845', borderRadius: 8, fontSize: 12, color: '#e7e4dc' }, cursor: { stroke: '#4a5060' } };
 
+/** One line per site and time class: synced Chess.com rapid and blitz ratings must not share a line. */
+const lineOf = (r: { platform: string; timeControl: string }) => (r.platform === 'Chess.com' && /^(rapid|blitz|bullet|daily)$/.test(r.timeControl) ? `Chess.com ${r.timeControl}` : r.platform);
+
 export function StatsPage() {
   const [data] = useAppData();
   if (!data) return <Page title="Statistics"><Spinner /></Page>;
@@ -36,8 +39,8 @@ function Stats({ data }: { data: AppData }) {
   const rolling = series.map((s, i) => { const w = series.slice(Math.max(0, i - 4), i + 1); return { ...s, accAvg: Math.round(w.reduce((a, x) => a + x.acc, 0) / w.length) }; });
   const strength = data.strength.history.map((h) => ({ t: h.date, label: fmtDate(h.date), estimate: h.rating }));
   const ext = data.ratings;
-  const strengthChart = [...strength.map((s) => ({ t: s.t, label: s.label, estimate: s.estimate } as Record<string, number | string>)), ...ext.map((r) => ({ t: r.date, label: fmtDate(r.date), [r.platform]: r.rating } as Record<string, number | string>))].sort((a, b) => Number(a.t) - Number(b.t));
-  const platforms = [...new Set(ext.map((r) => r.platform))].slice(0, 3);
+  const strengthChart = [...strength.map((s) => ({ t: s.t, label: s.label, estimate: s.estimate } as Record<string, number | string>)), ...ext.map((r) => ({ t: r.date, label: fmtDate(r.date), [lineOf(r)]: r.rating } as Record<string, number | string>))].sort((a, b) => Number(a.t) - Number(b.t));
+  const platforms = [...new Set(ext.map(lineOf))].slice(0, 3);
   const wdl = data.games.reduce((a, g) => { const r = resultFor(g.result, g.userColor); if (r !== 'none') a[r]++; return a; }, { win: 0, draw: 0, loss: 0 });
   const total = wdl.win + wdl.draw + wdl.loss;
   const byLevel = LEVELS.map((l) => {
@@ -79,7 +82,7 @@ function Stats({ data }: { data: AppData }) {
 
       <WeeklyCard week={week} />
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card title="Strength over time">
           {strengthChart.length ? (
             <div className="h-56"><ResponsiveContainer><LineChart data={strengthChart} margin={{ left: -10, right: 8, top: 8 }}>
@@ -116,7 +119,7 @@ function Stats({ data }: { data: AppData }) {
         </Card>
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-3">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card title="Weakness profile" className="lg:col-span-2">
           {data.profile.stats.length ? (
             <div className="overflow-x-auto"><table className="w-full text-sm">
@@ -144,7 +147,7 @@ function Stats({ data }: { data: AppData }) {
         </Card>
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-3">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card title="Exercise success by theme" className="lg:col-span-2">
           {byTheme.length ? <div className="h-64"><ResponsiveContainer><BarChart data={byTheme.slice(0, 12)} layout="vertical" margin={{ left: 30, right: 16 }}>
             <XAxis type="number" domain={[0, 100]} {...AXIS} unit="%" /><YAxis type="category" dataKey="label" {...AXIS} width={110} />
@@ -184,7 +187,7 @@ function WeeklyCard({ week }: { week: ReturnType<typeof weeklyReport> }) {
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4 mb-4">
         {week.metrics.map((m) => <div key={m.label} className="rounded-lg bg-ink-900 p-3"><div className="label">{m.label}</div><div className="text-lg font-semibold tabular-nums">{m.now === null ? '—' : m.fmt(m.now)}</div><div className="text-xs text-ink-500">before: {m.before === null ? '—' : m.fmt(m.before)}</div></div>)}
       </div>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
         <List title="Improved" items={week.improved} tone="!text-good" />
         <List title="Needs work" items={week.needsWork} tone="!text-mistake" />
         <List title="Mistakes that decreased" items={week.decreased} tone="!text-good" />
