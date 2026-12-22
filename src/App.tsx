@@ -23,7 +23,7 @@ const GameReviewPage = lazy(() => import('./pages/GameReview').then((m) => ({ de
 const ProgressPage = lazy(() => import('./pages/Progress').then((m) => ({ default: m.ProgressPage })));
 const OpeningsPage = lazy(() => import('./pages/Openings').then((m) => ({ default: m.OpeningsPage })));
 const AnalysisPage = lazy(() => import('./pages/Analysis').then((m) => ({ default: m.AnalysisPage })));
-const PrinciplesPage = lazy(() => import('./pages/Principles').then((m) => ({ default: m.PrinciplesPage })));
+const LearnPage = lazy(() => import('./pages/Learn').then((m) => ({ default: m.LearnPage })));
 const CoachPage = lazy(() => import('./pages/Coach').then((m) => ({ default: m.CoachPage })));
 const SettingsPage = lazy(() => import('./pages/Settings').then((m) => ({ default: m.SettingsPage })));
 const ExamPage = lazy(() => import('./pages/Exam').then((m) => ({ default: m.ExamPage })));
@@ -132,7 +132,7 @@ export function App() {
     case 'progress': case 'stats': content = <ProgressPage route={page === 'stats' ? ['stats'] : rest} />; break;
     case 'openings': content = <OpeningsPage route={rest} />; break;
     case 'analysis': content = <AnalysisPage key={rest[0] ?? 'free'} fenParam={rest[0]} />; break;
-    case 'learn': case 'principles': content = <PrinciplesPage route={rest} />; break;
+    case 'learn': case 'principles': content = <LearnPage route={rest} />; break;
     case 'coach': content = <CoachPage key={rest[0] ?? 'free'} fenParam={rest[0]} />; break;
     case 'settings': content = <SettingsPage />; break;
     case 'watch': content = <WatchPage route={rest} />; break;

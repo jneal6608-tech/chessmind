@@ -26,8 +26,7 @@ import { TAG_THEME } from '../training/libraryThemes';
 import { recordAttempt } from '../training/record';
 import { PATH_MODES, pathLevel } from '../training/puzzlePath';
 import { weakThemes } from '../training/weakThemes';
-import { coachEngine } from '../engine/browser';
-import { storyFor, tryIdea, type Verdict } from '../coach/teach';
+import { PuzzleLesson } from '../ui/PuzzleLesson';
 import { levelFor } from '../coach/explain';
 import { COURSE_BY_ID } from '../data/repertoire';
 
@@ -234,7 +233,7 @@ function Solve({ data, coach, kind }: { data: AppData; coach: CoachState; kind: 
               {PATH_MODES.has(kind.mode) && !kind.themes && !kind.opening && <div className="mt-3"><div className="mb-1 flex justify-between text-xs text-ink-300"><span className="font-bold">{path.name}</span><span className="tabular-nums">{path.into}/{path.need}</span></div><Bar value={path.into} max={path.need} /></div>}
               <div className="mt-3">
                 {ex && !res && <CoachSays mood="thinking">{hint ? <Explained text={THEME_GUIDE[ex.theme]?.ask[0] ?? 'Look at checks first, then captures, then threats.'} /> : pressure ? 'The clock is running. Checks, captures, threats, then decide.' : 'Your opponent just moved. What changed, and what did they leave behind?'}</CoachSays>}
-                {ex && res && <Lesson key={ex.id} ex={ex} res={res} level={level} weak={weak.find((w) => w.theme === ex.theme)?.why} />}
+                {ex && res && <PuzzleLesson key={ex.id} ex={ex} res={res} level={level} weak={weak.find((w) => w.theme === ex.theme)?.why} />}
               </div>
               {marks.length > 0 && (
                 <div className="mt-4"><div className="label mb-1.5">This session</div>
@@ -249,36 +248,6 @@ function Solve({ data, coach, kind }: { data: AppData; coach: CoachState; kind: 
   );
 }
 async function openSaved(ex: Exercise) { await rememberPuzzle(ex); go(`training/solve/${ex.id}`); }
-
-/** What to take away: the idea, why your move failed, and why the answer works. */
-function Lesson({ ex, res, level, weak }: { ex: Exercise; res: PuzzleOutcome & { delta: number }; level: ReturnType<typeof levelFor>; weak?: string }) {
-  const [why, setWhy] = useState<Verdict | null>(null);
-  const guide = THEME_GUIDE[ex.theme];
-  const story = useMemo(() => storyFor(ex.fen, ex.solution, ex.fen.split(' ')[1] as 'w' | 'b', level), [ex.id]);
-  useEffect(() => {
-    if (!res.wrongMove || !res.wrongFen) return;
-    let live = true;
-    tryIdea(coachEngine, res.wrongFen, res.wrongMove, level).then((v) => { if (live) setWhy(v); }).catch(() => undefined);
-    return () => { live = false; };
-  }, []);
-  return (
-    <div className="space-y-3">
-      <CoachSays mood={res.success ? 'happy' : 'concerned'}>
-        <b>{THEME_LABEL[ex.theme] ?? 'The idea'}</b>{guide && <p className="mt-1"><Explained text={guide.what} /></p>}
-        {!res.success && weak && <p className="mt-1 font-bold">{weak} We'll keep coming back to it.</p>}
-      </CoachSays>
-      {!res.success && res.wrongMove && (
-        <div className="rounded-lg bg-blunder/10 p-3 text-sm"><div className="label">Why your move doesn't work</div>{why ? <p className="mt-1"><Explained text={why.reason || `It ends with: ${why.result}.`} /></p> : <p className="mt-1 flex items-center gap-2 text-ink-300"><Spinner /> Checking it…</p>}</div>
-      )}
-      {story.steps.length > 0 && (
-        <div className="rounded-lg bg-ink-900 p-3 text-sm"><div className="label">Why the answer works</div>
-          <ol className="mt-1 space-y-1">{story.steps.map((s, i) => <li key={i}><span className="mr-1.5 text-ink-400">{i + 1}.</span><Explained text={s.text} /></li>)}</ol>
-          <p className="mt-1.5 text-ink-300">Result: <b className="text-ink-100">{story.result}</b>.</p></div>
-      )}
-      {!res.success && guide && <div className="rounded-lg bg-ink-900 p-3 text-sm"><div className="label">Next time</div><p className="mt-1"><Explained text={guide.spot} /></p></div>}
-    </div>
-  );
-}
 
 /* ------------------------------ Custom puzzles ------------------------------ */
 function Custom({ data, coach }: { data: AppData; coach: CoachState }) {
@@ -358,7 +327,7 @@ function Daily({ data, coach }: { data: AppData; coach: CoachState }) {
         <Panel title="Daily puzzle" icon="calendar" back="puzzles" footer={res ? <div className="flex gap-2"><button className="btn flex-1" onClick={() => pick(i)}>Try again</button><button className="btn btn-primary flex-1" onClick={() => go('puzzles/rated')}>More puzzles</button></div> : <button className="btn w-full" disabled={hint >= 2} onClick={() => setHint(hint + 1)}><Icon name="bulb" size={20} />{hint ? 'Show the move' : 'Hint'}</button>}>
           <div className="text-sm text-ink-300">{date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
           <div className="mt-1 text-xl font-extrabold">{res ? (res.success ? 'Solved!' : 'Not this time') : `${side === 'w' ? 'White' : 'Black'} to move`}</div>
-          <div className="mt-3">{res ? <Lesson key={ex.id + again} ex={ex} res={{ ...res, delta: 0 }} level={levelFor(data.strength.rating, data.settings.coachLevel)} /> : <CoachSays mood="thinking">{hint ? <Explained text={THEME_GUIDE[ex.theme]?.ask[0] ?? 'Checks, captures, threats.'} /> : 'Take your time with this one. Look at every check and capture before you move.'}</CoachSays>}</div>
+          <div className="mt-3">{res ? <PuzzleLesson key={ex.id + again} ex={ex} res={res} level={levelFor(data.strength.rating, data.settings.coachLevel)} /> : <CoachSays mood="thinking">{hint ? <Explained text={THEME_GUIDE[ex.theme]?.ask[0] ?? 'Checks, captures, threats.'} /> : 'Take your time with this one. Look at every check and capture before you move.'}</CoachSays>}</div>
           <div className="label mt-5 mb-1.5">Last seven days</div>
           <div className="grid grid-cols-7 gap-1.5">{s.days.map((d, k) => { const t = tried(d.ex.id); return <button key={d.key} onClick={() => pick(k)} aria-label={d.date.toDateString()} className={`flex flex-col items-center gap-1 rounded-md py-2 text-xs font-bold ${k === i ? 'bg-ink-700' : 'bg-ink-900 hover:bg-ink-800'}`}><span className="text-ink-300">{d.date.toLocaleDateString(undefined, { weekday: 'narrow' })}</span>{t.length ? <Icon name={t.some((a) => a.success) ? 'check' : 'cross'} size={20} /> : <span className="grid h-5 place-items-center tabular-nums">{d.date.getDate()}</span>}</button>; })}</div>
         </Panel>

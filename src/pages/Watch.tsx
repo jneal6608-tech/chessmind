@@ -15,7 +15,7 @@ import { go } from '../services/router';
 function practiceFor(v: Video): { label: string; path: string }[] {
   return v.topics.map((t) => {
     const [k, id] = t.split(':');
-    if (k === 'lesson') return { label: `Lesson: ${PRINCIPLE_BY_ID.get(id)?.title ?? id}`, path: `learn/${id}` };
+    if (k === 'lesson') return { label: `Lesson: ${PRINCIPLE_BY_ID.get(id)?.title ?? id}`, path: `learn/lesson/${id}` };
     if (k === 'opening') return { label: `Learn the ${COURSE_BY_ID.get(id)?.name ?? id}`, path: `openings/course/${id}` };
     if (k === 'endgame') return { label: `Practise: ${THEME_LABEL[id]}`, path: 'train/endgames' };
     if (k === 'tactic') return { label: `${THEME_LABEL[id]} puzzles`, path: `puzzles/theme/${id}` };
