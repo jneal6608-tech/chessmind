@@ -5,7 +5,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Board } from './Board';
-import { Card, Spinner, Empty } from './common';
+import { BoardLayout, Panel, Spinner, Empty } from './common';
+import { go } from '../services/router';
 import { CoachSays } from './Coach';
 import { Explained } from './Explained';
 import { fetchMasterPgn, ExplorerError } from '../services/explorer';
@@ -79,30 +80,21 @@ export function GuessMaster({ data, id, startPly, color }: { data: AppData; id: 
   }
   const yourTurn = !done && ply < game.h.length && (ply % 2 === 0 ? 'w' : 'b') === color;
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-6 py-3 sm:py-6 fade-in">
-      <a href="#/openings/mine" className="text-xs text-ink-400">← Your lines</a>
-      <h1 className="h-display text-xl sm:text-2xl">Guess the master's move</h1>
-      <p className="text-sm text-ink-300">{hd.White} – {hd.Black}{hd.Date ? `, ${hd.Date.slice(0, 4)}` : ''}{hd.Event ? ` · ${hd.Event}` : ''} · you play {color === 'w' ? 'White' : 'Black'}</p>
-      <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
-        <div className="mx-auto w-full max-w-[min(100%,calc(100vh-190px))]">
-          <Board fen={fen} orientation={color === 'w' ? 'white' : 'black'} movable={yourTurn && !fb && !busy ? (color === 'w' ? 'white' : 'black') : 'none'} onMove={guess}
-            lastMove={last ? [last.from, last.to] : undefined} arrows={fb?.arrow ? [{ from: fb.arrow.slice(0, 2), to: fb.arrow.slice(2, 4), color: 'green' }] : []} theme={data.settings.boardTheme} coords={data.settings.showCoords} />
-        </div>
-        <div className="space-y-3">
-          <Card>
-            <div className="flex justify-between text-sm"><span className="label">Score</span><span className="tabular-nums font-semibold">{score.pts}/{score.max} · {score.guesses}/{Math.min(MAX_GUESSES, Math.ceil((game.h.length - startPly) / 2))} moves</span></div>
-            {!done && !fb && <p className="mt-2 text-sm">{busy ? 'Checking…' : yourTurn ? `Move ${Math.floor(ply / 2) + 1}: what would the master play?` : 'Opponent is moving…'}</p>}
-            {fb && <>
-              <p className={`mt-2 text-sm font-semibold ${fb.ok === 2 ? 'text-good' : fb.ok === 1 ? 'text-brass-300' : 'text-mistake'}`}>{fb.ok === 2 ? '+2' : fb.ok === 1 ? '+1' : '0'}</p>
-              <p className="text-sm text-ink-200"><Explained text={fb.text} /></p>
-              <button className="btn btn-primary mt-3 w-full" onClick={() => { setFb(null); setPly(ply + 1); playSound('move'); }}>Continue</button>
-            </>}
-          </Card>
-          {done && <CoachSays mood={score.max && score.pts / score.max >= 0.6 ? 'cool' : 'thinking'} text={`Done: ${score.pts} of ${score.max} points (${score.max ? Math.round((score.pts / score.max) * 100) : 0}%). Master games show the plans behind your opening: the more of these you play through, the more natural those plans become.`} />}
-          {last && <Card><div className="label mb-1">Last move</div><p className="text-xs text-ink-300"><Explained text={describeMove(game.fens[ply - 1], last.lan, color)} /></p></Card>}
-        </div>
-      </div>
-    </div>
+    <BoardLayout
+      board={<Board fen={fen} orientation={color === 'w' ? 'white' : 'black'} movable={yourTurn && !fb && !busy ? (color === 'w' ? 'white' : 'black') : 'none'} onMove={guess}
+        lastMove={last ? [last.from, last.to] : undefined} arrows={fb?.arrow ? [{ from: fb.arrow.slice(0, 2), to: fb.arrow.slice(2, 4), color: 'green' }] : []} theme={data.settings.boardTheme} coords={data.settings.showCoords} />}
+      panel={(
+        <Panel title="Guess the master's move" icon="trophy" back="openings/mine" footer={fb ? <button className="btn btn-primary w-full" onClick={() => { setFb(null); setPly(ply + 1); playSound('move'); }}>Continue</button> : done ? <button className="btn btn-primary w-full" onClick={() => go('openings/mine')}>Done</button> : undefined}>
+          <p className="font-extrabold">{hd.White} – {hd.Black}</p>
+          <p className="text-xs text-ink-300">{[hd.Date?.slice(0, 4), hd.Event].filter(Boolean).join(' · ')}{hd.Date || hd.Event ? ' · ' : ''}you play {color === 'w' ? 'White' : 'Black'}</p>
+          <div className="my-4 flex items-end justify-between rounded-lg bg-ink-900 p-3"><span className="text-3xl font-extrabold tabular-nums">{score.pts}<span className="text-lg text-ink-300">/{score.max}</span></span><span className="text-sm text-ink-300">Move {score.guesses} of {Math.min(MAX_GUESSES, Math.ceil((game.h.length - startPly) / 2))}</span></div>
+          {done ? <CoachSays mood={score.max && score.pts / score.max >= 0.6 ? 'cool' : 'happy'} text={`${score.pts} of ${score.max} points (${score.max ? Math.round((score.pts / score.max) * 100) : 0}%). Playing through master games shows you the plans behind your opening.`} />
+            : fb ? <CoachSays mood={fb.ok === 2 ? 'cool' : fb.ok === 1 ? 'happy' : 'concerned'}><b className="block text-base">{fb.ok === 2 ? '+2 points' : fb.ok === 1 ? '+1 point' : 'No points'}</b><Explained text={fb.text} /></CoachSays>
+              : <CoachSays mood="thinking" text={busy ? 'Checking your move…' : yourTurn ? 'What would the master play?' : 'They are moving…'} />}
+          {last && !done && <div className="mt-4 rounded-lg bg-ink-900 p-3 text-sm"><span className="label">Last move</span><p className="text-ink-200"><Explained text={describeMove(game.fens[ply - 1], last.lan, color)} /></p></div>}
+        </Panel>
+      )}
+    />
   );
 }
 function ideaOf(fen: string, uci: string) {

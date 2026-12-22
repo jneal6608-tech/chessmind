@@ -49,7 +49,7 @@ export function PuzzleSet({ load, data, mode, onEnd, children }: { load: () => P
           <span className="flex-1 font-extrabold">{res ? (res.success ? 'Correct!' : 'Incorrect') : `${side === 'w' ? 'White' : 'Black'} to move`}</span><span className="text-xs text-ink-300 tabular-nums">{ex.rating}</span>
         </div>
         {res ? <PuzzleLesson key={ex.id} ex={ex} res={res} level={levelFor(data.strength.rating, data.settings.coachLevel)} />
-          : <CoachSays mood="thinking">{hint ? <Explained text={THEME_GUIDE[ex.theme]?.ask[0] ?? 'Look at checks, captures and threats.'} /> : `Challenge ${i + 1} of ${list.length}${THEME_LABEL[ex.theme] ? `: ${THEME_LABEL[ex.theme].toLowerCase()}` : ''}.`}</CoachSays>}
+          : <CoachSays mood="thinking">{hint ? <Explained text={THEME_GUIDE[ex.theme]?.ask[0] ?? 'Look at checks, captures and threats.'} /> : `Challenge ${i + 1} of ${list.length}${mode === 'lesson' && THEME_LABEL[ex.theme] ? `: ${THEME_LABEL[ex.theme].toLowerCase()}` : ''}.`}</CoachSays>}
       </>
     ),
     footer: res ? <div className="flex gap-2">{!res.success && <button className="btn flex-1" onClick={() => setAgain((n) => n + 1)}>Try again</button>}<button className="btn btn-primary flex-1" onClick={next}>{i + 1 >= list.length ? 'Finish' : 'Next'}</button></div>

@@ -12,7 +12,7 @@ import { THEME_LABEL } from '../training/themes';
 import { STATUS_LABEL } from '../analysis/profile';
 import { themeRatings, overallTrainingRating } from '../training/srs';
 import { uid } from '../chess/util';
-import { openingPerformance } from './Openings';
+import { openingPerformance } from '../analysis/openingResults';
 
 // Validated (dataviz skill script) on the #16181d surface: all checks pass.
 export const SERIES = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181'];

@@ -21,7 +21,7 @@ const TrainingPage = lazy(() => import('./pages/Training').then((m) => ({ defaul
 const GamesPage = lazy(() => import('./pages/Games').then((m) => ({ default: m.GamesPage })));
 const GameReviewPage = lazy(() => import('./pages/GameReview').then((m) => ({ default: m.GameReviewPage })));
 const ProgressPage = lazy(() => import('./pages/Progress').then((m) => ({ default: m.ProgressPage })));
-const OpeningsPage = lazy(() => import('./pages/Openings').then((m) => ({ default: m.OpeningsPage })));
+const OpeningsPage = lazy(() => import('./pages/openings').then((m) => ({ default: m.OpeningsPage })));
 const AnalysisPage = lazy(() => import('./pages/Analysis').then((m) => ({ default: m.AnalysisPage })));
 const LearnPage = lazy(() => import('./pages/Learn').then((m) => ({ default: m.LearnPage })));
 const CoachPage = lazy(() => import('./pages/Coach').then((m) => ({ default: m.CoachPage })));

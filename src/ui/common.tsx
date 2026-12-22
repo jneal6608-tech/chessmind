@@ -26,7 +26,7 @@ export function BoardLayout({ board, panel, above, below }: { board: ReactNode; 
   );
 }
 export interface PanelTab { id: string; label: string; icon?: IconName }
-export function Panel({ title, icon, back, right, tabs, tab, onTab, footer, children }: { title?: ReactNode; icon?: IconName; back?: string | (() => void); right?: ReactNode; tabs?: PanelTab[]; tab?: string; onTab?: (id: string) => void; footer?: ReactNode; children: ReactNode }) {
+export function Panel({ title, icon, back, right, tabs, tab, onTab, footer, actions, children }: { title?: ReactNode; icon?: IconName; back?: string | (() => void); right?: ReactNode; tabs?: PanelTab[]; tab?: string; onTab?: (id: string) => void; footer?: ReactNode; /** Main buttons: under the footer on a computer, above the content on a phone. */ actions?: ReactNode; children: ReactNode }) {
   const arrow = <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg>;
   return (
     <section className="bl-panel">
@@ -40,6 +40,7 @@ export function Panel({ title, icon, back, right, tabs, tab, onTab, footer, chil
         </div>
       )}
       {tabs && <div className="bl-tabs" role="tablist">{tabs.map((t) => <button key={t.id} role="tab" aria-selected={t.id === tab} className="bl-tab" onClick={() => onTab?.(t.id)}>{t.icon && <Icon name={t.icon} size={20} />}<span className="truncate max-w-full">{t.label}</span></button>)}</div>}
+      {actions && <div className="bl-actions">{actions}</div>}
       <div className="bl-body">{children}</div>
       {footer && <div className="bl-foot">{footer}</div>}
     </section>
