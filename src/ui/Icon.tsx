@@ -46,6 +46,7 @@ const ICONS = {
   fire: <><path d="M12.500 1.500c1 4 6.500 6 6.500 12a7 7 0 01-14 0c0-3 1.500-4.500 2.500-6.500 1 1 1.300 2 1.500 3 2-2 3.500-5 3.500-8.500z" fill={O} /><path d="M12 11c.5 2 3 3 3 5.800a3 3 0 01-6 0c0-1.800 2-3 3-5.800z" fill={Y} /></>,
   more: <><circle cx="5" cy="12" r="2.200" fill={S} /><circle cx="12" cy="12" r="2.200" fill={S} /><circle cx="19" cy="12" r="2.200" fill={S} /></>,
   lock: <><path d="M7 10V7.500a5 5 0 0110 0V10h-2.200V7.500a2.800 2.800 0 00-5.600 0V10z" fill={S} /><rect x="4.500" y="10" width="15" height="11" rx="2" fill={Y} /></>,
+  speaker: <><path d="M3 9v6h4l6 5V4L7 9z" fill={S} /><path d="M16 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" fill="none" stroke={S} strokeWidth="2" strokeLinecap="round" /></>,
   check: <><circle cx="12" cy="12" r="10" fill={G} /><path d="M6.800 12.300l3.500 3.500 7-7.300" fill="none" stroke={W} strokeWidth="2.600" strokeLinecap="round" strokeLinejoin="round" /></>,
   cross: <><circle cx="12" cy="12" r="10" fill={R} /><path d="M8 8l8 8M16 8l-8 8" stroke={W} strokeWidth="2.600" strokeLinecap="round" /></>,
   knight: <><path d="M7 21h11c.3-6 .2-13-6-15.500L10.500 3 9.500 6C7 8 5 11 4.500 14l2 1.700 3-1.700c1-.3 2.200-.5 3-1.500 0 3-4.500 4.500-5.500 8.500z" fill={W} /><circle cx="10.300" cy="8.800" r="1" fill={D} /></>,

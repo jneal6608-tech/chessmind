@@ -2,7 +2,8 @@
 // here), with accuracy, estimated game rating and 2500-Shadow score. Sync and
 // import live here too.
 import { useEffect, useState } from 'react';
-import { Page, Empty, Spinner, ResultBadge, fmtDate, Modal, Segmented } from '../ui/common';
+import { Page, Empty, Spinner, fmtDate, Modal, Segmented } from '../ui/common';
+import { GameRow } from '../ui/GameRow';
 import { useAppData } from '../services/data';
 import { subscribeQueue, analyzeSoon, etaText, type QueueStatus } from '../services/analysisQueue';
 import { games as G } from '../store/db';
@@ -10,8 +11,6 @@ import { saveSettings } from '../store/settings';
 import { splitPgn, parseGame, fetchLichess, exportPgn, download, sameGame } from '../services/importer';
 import { syncChessCom, subscribeSync, getSyncState, type SyncStatus } from '../sync/session';
 import type { SyncState } from '../sync/chesscom';
-import { gameRating } from '../analysis/ratingModel';
-import { shadowAgreement } from '../analysis/insights';
 import { scoreFor } from '../analysis/strength';
 
 export function GamesPage() {
@@ -23,6 +22,7 @@ export function GamesPage() {
   const [tc, setTc] = useState<string>('all');
   const [res, setRes] = useState<string>('all');
   const [q2, setQ2] = useState('');
+  const [n, setN] = useState(60);
   useEffect(() => { analyzeSoon(); const a = subscribeQueue(setQ), b = subscribeSync(setSync); return () => { a(); b(); }; }, []);
   useEffect(() => { getSyncState().then(setSt); }, [sync?.at, data]);
   if (!data) return <Page title="Games"><Spinner /></Page>;
@@ -33,9 +33,9 @@ export function GamesPage() {
     .filter((g) => !q2.trim() || `${g.opponent.name} ${g.opening?.name ?? ''} ${g.opening?.eco ?? ''}`.toLowerCase().includes(q2.trim().toLowerCase()));
   const user = data.settings.chesscomUser;
   return (
-    <Page title="Games" subtitle={user ? <>Synced with Chess.com as <b className="text-ink-100">{user}</b>{st?.lastSyncAt ? ` · last checked ${fmtDate(st.lastSyncAt)} ${new Date(st.lastSyncAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : ''}. New games are pulled in every time you open the app.</> : 'Connect Chess.com in Settings (or on Today) and your games arrive automatically.'}
+    <Page title="Games" icon="review" subtitle={user ? <>Synced with Chess.com as <b className="text-ink-100">{user}</b>{st?.lastSyncAt ? ` · last checked ${fmtDate(st.lastSyncAt)} ${new Date(st.lastSyncAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : ''}. New games are pulled in every time you open the app.</> : 'Connect Chess.com in Settings or on Home and your games arrive automatically.'}
       actions={<>
-        {user && <button className="btn btn-primary" disabled={sync?.running} onClick={() => syncChessCom()}>{sync?.running ? <><Spinner /> Syncing</> : '↻ Sync now'}</button>}
+        {user && <button className="btn btn-primary" disabled={sync?.running} onClick={() => syncChessCom()}>{sync?.running ? <><Spinner /> Syncing</> : 'Sync now'}</button>}
         <button className="btn" onClick={() => setImportOpen(true)}>Import</button>
         <button className="btn" disabled={!data.games.length} onClick={() => download(`chessmind-games-${new Date().toISOString().slice(0, 10)}.pgn`, exportPgn(data.games))}>Export PGN</button>
       </>}>
@@ -49,28 +49,9 @@ export function GamesPage() {
         <span className="self-center text-xs text-ink-400">{list.length} game{list.length === 1 ? '' : 's'}</span>
       </div>
       {!list.length ? <Empty>No games here yet. <a className="text-brass-300 underline" href="#/play">Play a game</a> or connect Chess.com.</Empty> : (
-        <div className="card divide-y divide-ink-700 overflow-hidden">
-          {list.map((g) => {
-            const a = g.analysis, c = a?.counts[g.userColor];
-            const n = a?.moves.filter((m) => m.color === g.userColor).length ?? 0;
-            const sh = shadowAgreement(g);
-            return (
-              <a key={g.id} href={`#/review/${g.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-ink-800/70 transition-colors">
-                <ResultBadge result={g.result} color={g.userColor} />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium">{g.userColor === 'w' ? 'White' : 'Black'} vs {g.opponent.name}{g.opponent.elo ? <span className="text-ink-400"> ({g.opponent.elo})</span> : null}</div>
-                  <div className="truncate text-xs text-ink-400">{fmtDate(g.date)} · {g.timeClass ?? (g.source === 'play' ? 'vs bot' : 'imported')} · {g.opening?.name ?? 'Unknown opening'} · {Math.ceil(g.moves.length / 2)} moves</div>
-                </div>
-                {a && c ? (
-                  <div className="flex items-center gap-3 text-xs tabular-nums">
-                    <span className="text-right"><span className="block text-ink-100 font-semibold text-sm">{a.accuracy[g.userColor].toFixed(0)}%{g.siteAccuracy?.[g.userColor] ? <span className="text-ink-500 font-normal" title="Chess.com's own accuracy for this game"> · Chess.com {g.siteAccuracy[g.userColor]!.toFixed(0)}</span> : null}</span>
-                      <span className="block text-ink-400">plays like {gameRating(a.accuracy[g.userColor], n, g.userElo)}{sh !== null ? ` · shadow ${sh}%` : ''}</span></span>
-                    <span className="cls-blunder">{c.blunder}??</span><span className="cls-mistake">{c.mistake + c.miss}?</span><span className="cls-inaccuracy">{c.inaccuracy}?!</span>
-                  </div>
-                ) : <span className="text-xs text-ink-400 flex items-center gap-2">{q?.gameId === g.id ? <><Spinner /> analysing</> : 'queued'}</span>}
-              </a>
-            );
-          })}
+        <div className="card p-2">
+          {list.slice(0, n).map((g) => <GameRow key={g.id} g={g} detail status={<span className="flex items-center gap-2 text-xs text-ink-300">{q?.gameId === g.id ? <><Spinner /> reviewing</> : 'waiting'}</span>} />)}
+          {list.length > n && <button className="btn btn-ghost w-full" onClick={() => setN(n + 60)}>Show more</button>}
         </div>
       )}
       <ImportModal open={importOpen} onClose={() => setImportOpen(false)} />

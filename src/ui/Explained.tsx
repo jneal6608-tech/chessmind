@@ -43,7 +43,7 @@ export function Explained({ text, className = '' }: { text: string; className?: 
           const key = p.term ?? p.move!;
           setOpen(open?.key === key ? null : p.term ? { key, title: p.term, body: GLOSSARY[p.term] } : { key, title: p.move!, body: sanToWords(p.move!).replace(/^./, (c) => c.toUpperCase()) + '.' });
         }}
-          className={p.move ? 'font-mono font-semibold text-ink-100 decoration-brass-400/50 underline decoration-dotted underline-offset-2 hover:text-brass-300' : 'underline decoration-dotted decoration-brass-400/70 underline-offset-2 hover:text-brass-300 cursor-help'}
+          className={p.move ? 'font-extrabold text-ink-100 decoration-brass-400/50 underline decoration-dotted underline-offset-2 hover:text-brass-300' : 'underline decoration-dotted decoration-brass-400/70 underline-offset-2 hover:text-brass-300 cursor-help'}
           title={p.move ? sanToWords(p.move) : 'What does this mean?'}>{p.word}</button>
       ))}
       {open && (

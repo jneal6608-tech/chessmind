@@ -1,5 +1,7 @@
 // Chessboard: chessground for rendering, drag-and-drop and click-to-move;
 // chess.js supplies the legal destinations, so only legal moves can be made.
+import { ClassGlyph } from './ClassMark';
+import type { MoveClass } from '../analysis/types';
 import { useEffect, useRef, useState } from 'react';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
@@ -21,7 +23,7 @@ export interface BoardProps {
   coords?: boolean;
   animation?: boolean;
   /** A label bubble in the top-right corner of a square (e.g. the move just played: "??", "!", "★"). */
-  badge?: { square: string; cls: string; glyph: string; title?: string };
+  badge?: { square: string; cls: MoveClass; title?: string };
   /** Blindfold level: 1 ghost pieces, 2 only kings, 3 no pieces. */
   blind?: 0 | 1 | 2 | 3;
 }
@@ -133,7 +135,7 @@ export function Board(p: BoardProps) {
         const col = white ? f : 7 - f, row = white ? 7 - r : r;
         return (
           <div key={p.badge.square + p.badge.cls} className={`move-badge bg-cls-${p.badge.cls}`} title={p.badge.title}
-            style={{ left: `${(col + 1) * 12.5}%`, top: `${row * 12.5}%` }}>{p.badge.glyph}</div>
+            style={{ left: `${(col + 1) * 12.5}%`, top: `${row * 12.5}%` }}><ClassGlyph k={p.badge.cls} /></div>
         );
       })()}
       </div>

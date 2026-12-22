@@ -85,7 +85,8 @@ a.card:hover, button.card:hover, a.card-hi:hover, button.card-hi:hover { backgro
 .bl-foot { background: var(--color-ink-900); padding: .75rem .85rem; border-radius: 0 0 8px 8px; }
 .bl-actions { padding: .75rem .85rem 0; display: flex; gap: .5rem; }
 @media (min-width: 1024px) { .bl-actions { order: 3; background: var(--color-ink-900); padding: 0 .85rem .75rem; border-radius: 0 0 8px 8px; } }
-@media (max-width: 1023px) { .bl-foot { position: sticky; bottom: calc(3.5rem + env(safe-area-inset-bottom)); z-index: 10; box-shadow: 0 -6px 12px rgba(0, 0, 0, .25); } }
+@media (max-width: 1023px) { .bl-tab { padding: .6rem .2rem .55rem; font-size: .82rem; } .bl-tab svg { display: none; } .bl-head { min-height: 2.7rem; padding: .45rem .85rem; }
+  .bl-foot { position: sticky; bottom: calc(3.5rem + env(safe-area-inset-bottom)); z-index: 10; box-shadow: 0 -6px 12px rgba(0, 0, 0, .25); } }
 .pbar { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; padding: .25rem .5rem; }
 @media (min-width: 1024px) {
   .bl { --bw: min(calc(100dvh - var(--bl-x, 3rem)), calc(100vw - var(--menu) - 25.5rem - 3.5rem)); grid-template-columns: minmax(20rem, var(--bw)) minmax(22rem, 27rem); justify-content: center; align-items: start; gap: 1.25rem; padding: 1.25rem; }

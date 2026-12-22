@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { MoveClass } from '../analysis/types';
-import { CLASS_GLYPH, CLASS_LABEL } from './classes';
+import { CLASS_LABEL } from './classes';
+import { ClassMark } from './ClassMark';
 
 export function MoveList({ sans, current, onSelect, classes, startPly = 0 }: {
   sans: string[]; current: number; onSelect?: (ply: number) => void; classes?: (MoveClass | undefined)[]; startPly?: number;
@@ -30,9 +31,9 @@ export function MoveList({ sans, current, onSelect, classes, startPly = 0 }: {
     const quiet = cls === 'good' || cls === 'forced';
     return (
       <button data-active={active} onClick={() => onSelect?.(i)} title={cls ? CLASS_LABEL[cls] : undefined}
-        className={`flex items-center justify-between gap-1 text-left px-2 py-1 rounded-md font-medium tabular-nums transition-colors ${active ? 'bg-brass-500/25 text-brass-300' : 'hover:bg-ink-700'} ${cls && !quiet && !active ? `cls-${cls}` : ''}`}>
+        className={`flex items-center justify-between gap-1 text-left rounded px-2 py-1 font-bold tabular-nums transition-colors ${active ? 'bg-ink-600 text-white' : 'text-ink-200 hover:bg-ink-700'} ${cls && ['brilliant', 'great', 'inaccuracy', 'mistake', 'miss', 'blunder'].includes(cls) && !active ? `cls-${cls}` : ''}`}>
         <span>{sans[i]}</span>
-        {cls ? <span className={`text-[10px] font-bold cls-${cls} ${quiet ? 'opacity-50' : ''}`}>{CLASS_GLYPH[cls]}</span> : null}
+        {cls && !quiet ? <ClassMark k={cls} size={15} /> : null}
       </button>
     );
   };
@@ -42,7 +43,7 @@ export function MoveList({ sans, current, onSelect, classes, startPly = 0 }: {
       <div className="grid grid-cols-[2.4rem_1fr_1fr] gap-y-0.5">
         {rows.map((r) => (
           <div key={r.no} className="contents">
-            <span className="text-ink-500 py-1 pl-1 tabular-nums">{r.no}.</span>
+            <span className="text-ink-400 py-1 pl-1 tabular-nums">{r.no}.</span>
             {cell(r.w)}{cell(r.b)}
           </div>
         ))}
