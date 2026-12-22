@@ -188,7 +188,7 @@ export function CoachSays({ mood = 'neutral', children, text, size = 56, classNa
   return (
     <div className={`flex items-start gap-3 ${className}`}>
       <CoachAvatar mood={mood} size={size} className="shrink-0 drop-shadow" />
-      <div className="relative min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-ink-800 px-3.5 py-2.5 text-sm leading-relaxed text-ink-100 ring-1 ring-ink-700">
+      <div className="relative min-w-0 flex-1 rounded-lg bg-white px-3.5 py-2.5 text-[.93rem] leading-snug text-[#312e2b] coach-bubble">
         {text ? <Explained text={text} /> : children}
       </div>
     </div>

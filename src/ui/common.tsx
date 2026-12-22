@@ -1,11 +1,12 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type CSSProperties, type ReactNode } from 'react';
+import { Icon, type IconName } from './Icon';
 
-export function Page({ title, subtitle, actions, children }: { title: string; subtitle?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+export function Page({ title, subtitle, actions, icon, children }: { title: string; subtitle?: ReactNode; actions?: ReactNode; icon?: IconName; children: ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8 py-5 sm:py-8 fade-in">
-      <header className="mb-5 sm:mb-7 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="h-display text-2xl sm:text-[2rem] text-ink-100">{title}</h1>
+    <div className="page fade-in">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="h-display flex items-center gap-2.5 text-[1.6rem] text-ink-100">{icon && <Icon name={icon} size={32} />}{title}</h1>
           {subtitle && <p className="mt-1 text-sm text-ink-300 max-w-2xl">{subtitle}</p>}
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -14,12 +15,52 @@ export function Page({ title, subtitle, actions, children }: { title: string; su
     </div>
   );
 }
+/** The Chess.com-style working screen: board (with optional bars above and below) and a panel beside it. */
+export function BoardLayout({ board, panel, above, below }: { board: ReactNode; panel: ReactNode; above?: ReactNode; below?: ReactNode }) {
+  const x = 2.5 + (above ? 2.75 : 0) + (below ? 2.75 : 0);
+  return (
+    <div className="bl fade-in" style={{ '--bl-x': `${x}rem` } as CSSProperties}>
+      <div className="bl-board">{above}{board}{below}</div>
+      {panel}
+    </div>
+  );
+}
+export interface PanelTab { id: string; label: string; icon?: IconName }
+export function Panel({ title, icon, back, right, tabs, tab, onTab, footer, children }: { title?: ReactNode; icon?: IconName; back?: string | (() => void); right?: ReactNode; tabs?: PanelTab[]; tab?: string; onTab?: (id: string) => void; footer?: ReactNode; children: ReactNode }) {
+  const arrow = <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg>;
+  return (
+    <section className="bl-panel">
+      {title !== undefined && (
+        <div className="bl-head">
+          {typeof back === 'string' && <a href={`#/${back}`} aria-label="Back" className="text-ink-400 hover:text-ink-100">{arrow}</a>}
+          {typeof back === 'function' && <button onClick={back} aria-label="Back" className="text-ink-400 hover:text-ink-100">{arrow}</button>}
+          {icon && <Icon name={icon} size={26} />}
+          <h1 className="min-w-0 flex-1 truncate">{title}</h1>
+          {right}
+        </div>
+      )}
+      {tabs && <div className="bl-tabs" role="tablist">{tabs.map((t) => <button key={t.id} role="tab" aria-selected={t.id === tab} className="bl-tab" onClick={() => onTab?.(t.id)}>{t.icon && <Icon name={t.icon} size={20} />}<span className="truncate max-w-full">{t.label}</span></button>)}</div>}
+      <div className="bl-body">{children}</div>
+      {footer && <div className="bl-foot">{footer}</div>}
+    </section>
+  );
+}
+/** Name bar above or below a board. */
+export function PlayerBar({ name, sub, avatar, right }: { name: ReactNode; sub?: ReactNode; avatar?: ReactNode; right?: ReactNode }) {
+  return (
+    <div className="pbar">
+      <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded bg-ink-700">{avatar ?? <Icon name="play" size={26} />}</span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">{name}</span>{sub && <span className="block truncate text-xs text-ink-400">{sub}</span>}</span>
+      {right}
+    </div>
+  );
+}
 export function Card({ title, right, children, className = '' }: { title?: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={`card p-4 sm:p-5 ${className}`}>
       {(title || right) && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          {title && <h2 className="text-[0.95rem] font-semibold text-ink-100">{title}</h2>}
+          {title && <h2 className="text-base font-extrabold text-ink-100">{title}</h2>}
           {right}
         </div>
       )}
@@ -37,14 +78,14 @@ export function Stat({ label, value, sub, tone }: { label: string; value: ReactN
   );
 }
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="rounded-xl border border-dashed border-ink-600 p-6 text-center text-sm text-ink-300">{children}</div>;
+  return <div className="rounded-lg bg-ink-850 p-6 text-center text-sm text-ink-300">{children}</div>;
 }
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void }) {
   return (
-    <div className="inline-flex flex-wrap rounded-xl bg-ink-900 p-1 ring-1 ring-ink-700">
+    <div className="inline-flex flex-wrap rounded-lg bg-ink-900 p-1">
       {options.map((o) => (
         <button key={o.value} onClick={() => onChange(o.value)}
-          className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${value === o.value ? 'bg-ink-700 text-brass-300 shadow' : 'text-ink-300 hover:text-ink-100'}`}>
+          className={`rounded-md px-3 py-1.5 text-sm font-bold transition-colors ${value === o.value ? 'bg-ink-700 text-white' : 'text-ink-300 hover:text-ink-100'}`}>
           {o.label}
         </button>
       ))}

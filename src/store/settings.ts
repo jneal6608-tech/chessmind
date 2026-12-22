@@ -28,16 +28,25 @@ export interface Settings {
   voice: boolean;
   /** Minutes for today's plan. */
   planMinutes: number;
+  /** Board letters and numbers inside the squares, or larger ones around the board. */
+  coordsPlace: 'inside' | 'outside';
+  /** Which version of the app last wrote these settings (see migrateSettings). */
+  uiVersion?: number;
 }
 export const DEFAULT_SETTINGS: Settings = {
-  playerName: 'You', aliases: [], startingElo: 1250, boardTheme: 'walnut', showCoords: true, animation: true,
+  playerName: 'You', aliases: [], startingElo: 1250, boardTheme: 'green', showCoords: true, animation: true,
   sound: true, analysisDepth: 14, autoAnalyze: true, coachLevel: 'auto', aiModel: 'claude-opus-5-5', aiEnabled: false,
-  confirmMoves: false, chesscomUser: '', autoSync: true, targetRating: 2500, ratingPool: 'auto', engine: 'lite', voice: false, planMinutes: 20,
+  confirmMoves: false, chesscomUser: '', autoSync: true, targetRating: 2500, ratingPool: 'auto', engine: 'lite', voice: false, planMinutes: 20, coordsPlace: 'inside', uiVersion: 2,
 };
+/** Settings saved by an older version: the green board is the new default, once; a later choice sticks. */
+export function migrateSettings(s: Partial<Settings>): Partial<Settings> {
+  if ((s.uiVersion ?? 1) >= 2) return s;
+  return { ...s, boardTheme: 'green', uiVersion: 2 };
+}
 let cache: Settings | null = null;
 export async function getSettings(): Promise<Settings> {
   if (cache) return cache;
-  cache = { ...DEFAULT_SETTINGS, ...((await kv.get<Partial<Settings>>('settings')) ?? {}) };
+  cache = { ...DEFAULT_SETTINGS, ...migrateSettings((await kv.get<Partial<Settings>>('settings')) ?? {}) };
   return cache;
 }
 export async function saveSettings(p: Partial<Settings>) {

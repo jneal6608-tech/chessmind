@@ -26,6 +26,9 @@ export interface BoardProps {
   blind?: 0 | 1 | 2 | 3;
 }
 
+/** Where the letters and numbers go (set once from Settings). */
+export const boardPrefs: { coords: 'inside' | 'outside' } = { coords: 'inside' };
+
 const BRUSH: Record<string, string> = { green: 'green', red: 'red', blue: 'blue', yellow: 'yellow' };
 
 export function legalDests(fen: string): Map<Key, Key[]> {
@@ -107,9 +110,12 @@ export function Board(p: BoardProps) {
   const files = white ? 'abcdefgh' : 'hgfedcba';
   const ranks = white ? '87654321' : '12345678';
   const showCoords = p.coords ?? true;
+  const inside = showCoords && boardPrefs.coords === 'inside';
   const shell = (
-    <div className={`board-shell theme-${p.theme ?? 'walnut'}${p.blind ? ` blind-${p.blind}` : ''}`}>
+    <div className={`board-shell theme-${p.theme ?? 'green'}${p.blind ? ` blind-${p.blind}` : ''}`}>
       <div ref={el} className="cg-wrap" />
+      {inside && [...ranks].map((r, i) => <span key={r} className="coord-in" style={{ left: '.7%', top: `${i * 12.5 + 0.8}%`, color: i % 2 ? 'var(--coord-dark)' : 'var(--coord-light)' }}>{r}</span>)}
+      {inside && [...files].map((f, i) => <span key={f} className="coord-in" style={{ right: `${(7 - i) * 12.5 + 0.7}%`, bottom: '.7%', color: i % 2 ? 'var(--coord-light)' : 'var(--coord-dark)' }}>{f}</span>)}
       {p.badge && (() => {
         const f = p.badge.square.charCodeAt(0) - 97, r = Number(p.badge.square[1]) - 1;
         const col = white ? f : 7 - f, row = white ? 7 - r : r;
@@ -131,7 +137,7 @@ export function Board(p: BoardProps) {
       )}
     </div>
   );
-  if (!showCoords) return shell;
+  if (!showCoords || inside) return shell;
   // Rank numbers on the left, file letters underneath, outside the squares.
   return (
     <div className="board-coords grid grid-cols-[1.1rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_1.2rem]">

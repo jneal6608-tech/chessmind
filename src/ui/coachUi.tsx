@@ -6,6 +6,7 @@ import type { SkillRating } from '../analysis/skills';
 import { go } from '../services/router';
 import { MiniBoard } from './MiniBoard';
 import { Explained } from './Explained';
+import { Icon, isIcon } from './Icon';
 
 export function RatingPill({ value, anchor, small }: { value: number | null; anchor: number; small?: boolean }) {
   if (value === null) return <span className="text-ink-500 tabular-nums">—</span>;
@@ -86,13 +87,10 @@ export function SpeakButton({ text }: { text: string }) {
 }
 export function Tile({ title, sub, value, onClick, icon, accent }: { title: string; sub: string; value?: ReactNode; onClick: () => void; icon?: string; accent?: boolean }) {
   return (
-    <button onClick={onClick} className={`card-hi p-4 text-left transition-colors hover:border-brass-600 flex flex-col gap-1 ${accent ? '!border-brass-600/70' : ''}`}>
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-2xl leading-none">{icon}</span>
-        {value !== undefined && <span className="text-sm font-semibold tabular-nums text-ink-200">{value}</span>}
-      </div>
-      <div className="mt-1 font-semibold text-ink-100">{title}</div>
-      <div className="text-xs text-ink-300 leading-snug">{sub}</div>
+    <button onClick={onClick} className={`card p-3.5 text-left flex items-center gap-3 ${accent ? '!bg-ink-800 hover:!bg-ink-700' : ''}`}>
+      {isIcon(icon) ? <Icon name={icon} size={36} /> : icon ? <span className="text-2xl leading-none">{icon}</span> : null}
+      <span className="min-w-0 flex-1"><span className="block font-extrabold leading-tight text-ink-100">{title}</span><span className="mt-0.5 block text-xs text-ink-300 leading-snug">{sub}</span></span>
+      {value !== undefined && value !== '' && <span className="text-sm font-extrabold tabular-nums text-ink-200">{value}</span>}
     </button>
   );
 }
