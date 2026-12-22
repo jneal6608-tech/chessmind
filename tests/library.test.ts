@@ -114,3 +114,15 @@ describe('the level path', () => {
     expect(last).toBeGreaterThan(20);
   });
 });
+
+describe('weak themes', () => {
+  const at = (theme: string, success: boolean, i: number) => ({ id: theme + i, exerciseId: 'x' + i, date: i, success, timeMs: 1, theme, kind: 'tactic' as const, rating: 1200, hints: 0, mode: 'rated' });
+  it('come from your games and from what you keep missing', async () => {
+    const { weakThemes } = await import('../src/training/weakThemes');
+    const skills = { anchor: { rating: 1200 }, motifs: [{ key: 'mt:fork', label: 'Forks', rating: 1050 }, { key: 'mt:pin', label: 'Pins', rating: 1300 }, { key: 'mt:mate', label: 'Mates', rating: null }] } as never;
+    const w = weakThemes(skills, [0, 1, 2, 3, 4].map((i) => at('trapped', i === 0, i)));
+    expect(w.map((x) => x.theme).sort()).toEqual(['fork', 'trapped']);
+    expect(w.find((x) => x.theme === 'trapped')!.why).toBe('You missed 4 of your last 5.');
+    expect(weakThemes(undefined, [])).toEqual([]);
+  });
+});

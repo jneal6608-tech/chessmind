@@ -519,3 +519,4 @@ export const COURSES: Course[] = [
     ],
   },
 ];
+export const COURSE_BY_ID = new Map(COURSES.map((c) => [c.id, c]));

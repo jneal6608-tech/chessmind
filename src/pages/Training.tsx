@@ -3,11 +3,12 @@ import { Explained } from '../ui/Explained';
 // mistakes and spaced-repetition reviews.
 import { useEffect, useMemo, useState } from 'react';
 import { Page, Card, Empty, Spinner, Bar } from '../ui/common';
+import { Icon } from '../ui/Icon';
 import { Solver, type SolveResult } from '../ui/Solver';
 import { useAppData, type AppData } from '../services/data';
 import { daily as DAILY } from '../store/db';
 import { buildDaily, todayKey, streak } from '../training/daily';
-import { pick } from '../training/select';
+import { TACTIC_THEMES, buildSession } from '../training/session';
 import { themeRatings } from '../training/srs';
 import { WEAKNESS, THEME_LABEL } from '../training/themes';
 import { isEndgameTactic } from '../training/bank';
@@ -15,10 +16,7 @@ import { STATUS_LABEL } from '../analysis/profile';
 import { go } from '../services/router';
 import type { Exercise } from '../training/types';
 import type { DailySession } from '../store/db';
-import { buildBoardMap } from '../analysis/boardmap';
-import { findHabits } from '../analysis/mistakeDna';
 
-const TACTIC_THEMES = ['fork', 'pin', 'skewer', 'discovered', 'capture_hanging', 'winning_capture', 'mate_in_1', 'mate_in_2', 'mate_in_3', 'back_rank', 'defense', 'mating_threat', 'advantage', 'promotion'];
 
 export function TrainingPage({ route }: { route: string[] }) {
   const [data] = useAppData();
@@ -28,8 +26,6 @@ export function TrainingPage({ route }: { route: string[] }) {
   if (sub === 'session' && a) return <Session data={data} mode={a} theme={b} />;
   return <Hub data={data} />;
 }
-
-function poolOf(d: AppData) { return { exercises: d.exercises, cards: d.cards, attempts: d.attempts, base: d.strength.rating }; }
 
 function Hub({ data }: { data: AppData }) {
   const [days, setDays] = useState<DailySession[]>([]);
@@ -118,47 +114,6 @@ function Hub({ data }: { data: AppData }) {
   );
 }
 
-function buildSession(d: AppData, mode: string, theme?: string, dailyItems?: DailySession): Exercise[] {
-  const pool = poolOf(d);
-  const byId = new Map(d.exercises.map((e) => [e.id, e]));
-  switch (mode) {
-    case 'daily': return (dailyItems?.items ?? []).map((i) => byId.get(i.exerciseId)).filter(Boolean) as Exercise[];
-    case 'weakness': {
-      const keys = theme ? [theme] : d.profile.top.map((w) => w.key);
-      const out: Exercise[] = [];
-      const ex = new Set<string>();
-      for (const k of keys) for (const e of pick(pool, { themes: WEAKNESS[k]?.train ?? [], count: theme ? 8 : 3, exclude: ex, seed: k.length * 7 + Date.now() % 1000 })) { ex.add(e.id); out.push(e); }
-      // Your own positions tagged with that weakness come first.
-      const own = d.ownExercises.filter((e) => keys.includes(e.weakness ?? '') && !ex.has(e.id)).slice(0, 3);
-      return [...own, ...out].slice(0, theme ? 10 : 9);
-    }
-    case 'tactics': return pick(pool, { themes: theme ? [theme] : TACTIC_THEMES, kinds: ['tactic', 'own_mistake'], count: 10 });
-    case 'endgame': return pick(pool, { kinds: ['endgame'], count: 5, ...(theme === 'practical' ? { themes: ['eg_rook', 'eg_pawn', 'eg_minor', 'eg_queen'] } : {}) }).filter((e) => theme !== 'practical' || e.source === 'bank');
-    case 'egtactics': return pick({ ...pool, exercises: d.exercises.filter(isEndgameTactic) }, { count: 8 });
-    case 'mistakes': return pick({ ...pool, exercises: d.ownExercises }, { count: 10 });
-    case 'review': { const now = Date.now(); return d.exercises.filter((e) => { const c = d.cards.get(e.id); return c && c.due <= now; }).slice(0, 15); }
-    case 'region': {
-      // Your own mistakes where the fight was in this region, then bank puzzles whose answer lands there.
-      if (!theme) return [];
-      const map = buildBoardMap(d.games, d.strength.rating);
-      const all = [...map.wings, ...map.files, ...map.ranks, ...Object.values(map.squares), ...Object.values(map.attack), ...Object.values(map.defence)];
-      const reg = all.find((r) => r.key === theme);
-      const own = (reg?.errorPlies ?? []).map((x) => byId.get(`game-${x.gameId}-${x.ply}`)).filter(Boolean) as Exercise[];
-      const inRegion = (sq: string) => theme.startsWith('sq-') ? sq === theme.slice(3) : theme.startsWith('file-') ? sq[0] === theme.slice(5) : theme === 'queenside' || theme.endsWith('-queenside') ? 'abc'.includes(sq[0]) : theme === 'kingside' || theme.endsWith('-kingside') ? 'fgh'.includes(sq[0]) : theme === 'centre' || theme.endsWith('-centre') ? 'de'.includes(sq[0]) : true;
-      const wantDefence = theme.startsWith('defence');
-      const bank = pick({ ...pool, exercises: d.exercises.filter((e) => e.source === 'bank' && e.solution[0] && inRegion(e.solution[0].slice(2, 4)) && (!wantDefence || e.theme === 'defense' || e.theme === 'mating_threat')) }, { count: Math.max(4, 10 - own.length), includeDue: false });
-      return [...own.slice(0, 6), ...bank].slice(0, 10);
-    }
-    case 'habit': {
-      const h = findHabits(d.games).find((x) => x.id === theme);
-      const own = (h?.examples ?? []).map((x) => byId.get(`game-${x.gameId}-${x.ply}`)).filter(Boolean) as Exercise[];
-      const fill = pick(pool, { themes: ['defense', 'capture_hanging', 'mating_threat'], count: Math.max(3, 8 - own.length), includeDue: false });
-      return [...own, ...fill].slice(0, 10);
-    }
-    default: return [];
-  }
-}
-
 function Session({ data, mode, theme }: { data: AppData; mode: string; theme?: string }) {
   const [list, setList] = useState<Exercise[] | null>(null);
   const [idx, setIdx] = useState(0);
@@ -174,7 +129,7 @@ function Session({ data, mode, theme }: { data: AppData; mode: string; theme?: s
         const firstOpen = d.items.findIndex((i) => !d!.done[i.exerciseId]);
         setIdx(firstOpen < 0 ? 0 : firstOpen);
       }
-      setList(buildSession(data, mode, theme, d));
+      setList(await buildSession(data, mode, theme, d));
     })();
     // A session is fixed once built, even as attempts update the data.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -182,6 +137,7 @@ function Session({ data, mode, theme }: { data: AppData; mode: string; theme?: s
   if (!list) return <Page title="Training"><Spinner /></Page>;
   const title = mode === 'region' ? `Positions: ${theme?.replace(/^sq-/, 'square ').replace(/^file-(.)/, '$1-file').replace(/^(attack|defence)-/, '$1 on the ') ?? ''}` : mode === 'habit' ? 'Mistake DNA practice' : mode === 'daily' ? 'Daily challenge' : mode === 'weakness' ? `Weakness: ${theme ? WEAKNESS[theme]?.label : 'top priorities'}` : mode === 'tactics' ? `Tactics${theme ? ': ' + THEME_LABEL[theme] : ''}` : mode === 'endgame' ? 'Endgames' : mode === 'egtactics' ? 'Endgame tactics' : mode === 'mistakes' ? 'Your mistakes' : 'Reviews';
   if (!list.length) return <Page title={title}><Empty>Nothing to practise here yet. {mode === 'mistakes' ? 'Play or import games: your mistakes will appear here after analysis.' : mode === 'review' ? 'No reviews are due. Come back tomorrow.' : ''} <a href="#/train" className="underline text-brass-300">Back to training</a></Empty></Page>;
+  const back = ['mistakes', 'review', 'tactics', 'egtactics'].includes(mode) ? 'puzzles' : mode === 'region' ? 'progress/map' : mode === 'habit' ? 'progress/dna' : 'train';
   const finished = idx >= list.length;
   const ex = list[Math.min(idx, list.length - 1)];
   const doneCount = results.filter(Boolean).length;
@@ -196,36 +152,27 @@ function Session({ data, mode, theme }: { data: AppData; mode: string; theme?: s
       setDailyRec(next); await DAILY.put(next);
     }
   }
+  if (finished) return (
+    <Page title={title} icon="trophy">
+      <Card className="max-w-lg mx-auto text-center">
+        <div className="h-display text-6xl">{succ}/{doneCount}</div>
+        <p className="mt-2 font-bold text-ink-200">{mode === 'daily' && dailyRec?.completedAt ? 'Daily challenge complete' : 'solved this session'}</p>
+        <div className="mt-4 space-y-1 text-left">{list.map((e, i) => results[i] && <button key={e.id} className="row !py-2" onClick={() => go(`training/solve/${e.id}`)}><Icon name={results[i]!.success ? 'check' : 'cross'} size={24} /><span className="flex-1 text-sm font-bold">{e.title ?? THEME_LABEL[e.theme] ?? 'Exercise'}</span><span className="text-xs text-ink-300">{e.source === 'game' ? 'your game' : e.rating}</span></button>)}</div>
+        <p className="mt-3 text-sm text-ink-300">Missed positions come back in your reviews tomorrow.</p>
+        <div className="mt-5 flex justify-center gap-2"><a className="btn" href={`#/${back}`}>Done</a><button className="btn btn-primary" onClick={async () => { const l = await buildSession(data, mode, theme, dailyRec ?? undefined); setList(l); setIdx(0); setResults([]); }}>New session</button></div>
+      </Card>
+    </Page>
+  );
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-6 py-3 sm:py-6 fade-in">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-2 sm:px-0">
-        <div><a href="#/train" className="text-xs text-ink-400 hover:text-ink-200">← Training</a><h1 className="h-display text-xl sm:text-2xl">{title}</h1></div>
-        <div className="flex items-center gap-1.5">
-          {list.map((e, i) => <button key={e.id} onClick={() => setIdx(i)} aria-label={`Exercise ${i + 1}`} className={`h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full ${results[i] ? (results[i]!.success ? 'bg-good' : 'bg-blunder') : dailyRec?.done[e.id] ? 'bg-ink-400' : i === idx ? 'bg-brass-400' : 'bg-ink-600'}`} />)}
-        </div>
-      </div>
-      {finished ? (
-        <Card className="max-w-lg mx-auto text-center">
-          <div className="h-display text-3xl">{succ}/{doneCount}</div>
-          <p className="mt-1 text-ink-300">solved this session{mode === 'daily' && dailyRec?.completedAt ? ' · daily challenge complete' : ''}</p>
-          <p className="mt-3 text-sm text-ink-400">Missed positions return in your reviews tomorrow; solved ones come back later at growing intervals.</p>
-          <div className="mt-5 flex justify-center gap-2"><a className="btn" href="#/train">Back to training</a><button className="btn btn-primary" onClick={() => { setList(buildSession(data, mode, theme, dailyRec ?? undefined)); setIdx(0); setResults([]); }}>New session</button></div>
-        </Card>
-      ) : (
-        <Solver key={ex.id + idx} ex={ex} mode={mode} onDone={onDone} onNext={() => setIdx(idx + 1)} />
-      )}
-      {!finished && <div className="mt-3 flex justify-center"><button className="btn btn-ghost btn-sm" onClick={() => setIdx(list.length)}>End session</button></div>}
-    </div>
+    <Solver key={ex.id + idx} ex={ex} mode={mode} onDone={onDone} onNext={() => setIdx(idx + 1)} title={title} icon={mode === 'daily' ? 'calendar' : mode === 'review' ? 'brain' : mode === 'mistakes' ? 'retry' : 'target'} back={back}
+      right={<span className="text-sm text-ink-300 tabular-nums">{idx + 1}/{list.length}</span>}
+      progress={<div className="flex gap-1">{list.map((e, i) => <button key={e.id} onClick={() => setIdx(i)} aria-label={`Exercise ${i + 1}`} className={`h-2 flex-1 rounded-full ${results[i] ? (results[i]!.success ? 'bg-good' : 'bg-blunder') : dailyRec?.done[e.id] ? 'bg-ink-400' : i === idx ? 'bg-ink-100' : 'bg-ink-600'}`} />)}</div>}
+      onEnd={() => setIdx(list.length)} />
   );
 }
 
 function SingleExercise({ data, id }: { data: AppData; id: string }) {
   const ex = data.exercises.find((e) => e.id === id);
   if (!ex) return <Page title="Exercise"><Empty>Exercise not found.</Empty></Page>;
-  return (
-    <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-6 py-3 sm:py-6 fade-in">
-      <div className="mb-3 px-2 sm:px-0"><a href="#/train" className="text-xs text-ink-400 hover:text-ink-200">← Training</a><h1 className="h-display text-xl sm:text-2xl">{ex.title ?? THEME_LABEL[ex.theme] ?? 'Exercise'}</h1></div>
-      <Solver ex={ex} mode="single" />
-    </div>
-  );
+  return <Solver ex={ex} mode="single" title={ex.title ?? THEME_LABEL[ex.theme] ?? 'Exercise'} icon="puzzle" back={() => history.back()} />;
 }

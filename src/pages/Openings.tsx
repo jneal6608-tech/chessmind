@@ -670,20 +670,17 @@ function HoleDrill({ data, color, uci }: { data: AppData; color: 'w' | 'b'; uci:
   const myTurn = new Chess(fen).turn() === color;
   const [saved, setSaved] = useState(false);
   const san = useMemo(() => { const c = new Chess(); return ucis.map((u) => tryMove(c, u)?.san ?? u); }, [uci]);
+  const line = san.map((s, i) => `${i % 2 === 0 ? `${i / 2 + 1}.` : ''}${s}`).join(' ');
+  if (!(myTurn && fixUci)) return (
+    <Page title="Repertoire hole" icon="tree" subtitle={line}>
+      <Card>{hole && <p className="mb-3 text-sm"><Explained text={hole.text} /></p>}
+        <p className="text-sm">Your results in this line are poor. Play it out against a bot that steers into it, with Coach mode on, and review the game afterwards.</p>
+        <a className="btn btn-primary mt-3" href={`#/play/moves/${encodeURIComponent(uci)}/${encodeURIComponent(san.slice(-3).join(' '))}/${color}`}>Play this line against a bot</a></Card>
+    </Page>
+  );
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-6 py-3 sm:py-6 fade-in">
-      <a href="#/openings/mine" className="text-xs text-ink-400">← Your lines</a>
-      <h1 className="h-display text-xl sm:text-2xl">Repertoire hole</h1>
-      <p className="text-sm text-ink-300 font-mono">{san.map((s, i) => `${i % 2 === 0 ? `${i / 2 + 1}.` : ''}${s}`).join(' ')}</p>
-      {hole && <p className="mt-1 text-sm text-ink-200 max-w-3xl"><Explained text={hole.text} /></p>}
-      <div className="mt-3">
-        {myTurn && fixUci && <div className="mb-3 flex flex-wrap items-center gap-2">
-          <button className="btn btn-sm" disabled={saved} onClick={async () => { await REP.put({ id: uid(), color, name: `Fix: ${san.slice(-3).join(' ')} ${hole?.fix ?? ''}`.trim(), moves: [...ucis, fixUci], source: 'custom', created: Date.now() }); setSaved(true); }}>{saved ? '✓ Added to My repertoire' : '+ Add this line to My repertoire'}</button>
-          <span className="text-xs text-ink-400">It then comes back for practice with spaced repetition.</span></div>}
-        {myTurn && fixUci ? <Solver ex={{ id: `hole-${color}-${uci}`, source: 'game', kind: 'opening', theme: 'opening', fen, solution: [fixUci], rating: 1200, phase: 'opening', prompt: 'This position comes up in your games. Find the move to play here.', explanation: hole?.text ?? '', goal: 'best', tolerance: 4, title: 'Repertoire hole' }} mode="opening" />
-          : <Card><p className="text-sm">This is a line where your results are poor. Play it out against a bot that steers into it, with Coach mode on, and review the game afterwards.</p>
-            <a className="btn btn-primary mt-3" href={`#/play/moves/${encodeURIComponent(uci)}/${encodeURIComponent(san.slice(-3).join(' '))}/${color}`}>Play this line vs a bot</a></Card>}
-      </div>
-    </div>
+    <Solver ex={{ id: `hole-${color}-${uci}`, source: 'game', kind: 'opening', theme: 'opening', fen, solution: [fixUci], rating: 1200, phase: 'opening', prompt: 'This position comes up in your games. Find the move to play here.', explanation: hole?.text ?? '', goal: 'best', tolerance: 4, title: 'Repertoire hole' }} mode="opening" title="Repertoire hole" icon="tree" back="openings/mine"
+      progress={<div className="space-y-2"><p className="text-sm font-bold">{line}</p>{hole && <p className="text-sm text-ink-200"><Explained text={hole.text} /></p>}
+        <button className="btn btn-sm" disabled={saved} onClick={async () => { await REP.put({ id: uid(), color, name: `Fix: ${san.slice(-3).join(' ')} ${hole?.fix ?? ''}`.trim(), moves: [...ucis, fixUci], source: 'custom', created: Date.now() }); setSaved(true); }}>{saved ? 'Added to My repertoire' : 'Add this line to My repertoire'}</button></div>} />
   );
 }

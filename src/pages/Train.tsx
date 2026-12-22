@@ -78,13 +78,7 @@ function Endgames({ data }: { data: AppData }) {
   const [sel, setSel] = useState<string | null>(null);
   const theory = data.exercises.filter((e) => e.source === 'theory' && e.kind === 'endgame');
   const ex = theory.find((e) => e.id === sel);
-  if (ex) return (
-    <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-6 py-3 sm:py-6 fade-in">
-      <button className="text-xs text-ink-400 mb-2" onClick={() => setSel(null)}>← Endgames</button>
-      <h1 className="h-display text-xl sm:text-2xl mb-3">{ex.title}</h1>
-      <Solver ex={ex} mode="endgame" onNext={() => setSel(null)} />
-    </div>
-  );
+  if (ex) return <Solver ex={ex} mode="endgame" title={ex.title} icon="king" back={() => setSel(null)} onNext={() => setSel(null)} />;
   const solved = new Set(data.attempts.filter((a) => a.success).map((a) => a.exerciseId));
   return (
     <Page title="Endgames" subtitle="Theory positions every strong player knows. Play them out against Stockfish until the goal is reached: win or hold the draw.">
@@ -135,12 +129,8 @@ function FinishHold({ data, mode }: { data: AppData; mode: 'finish' | 'hold' }) 
   if (!shown.length) return <Page title={mode === 'finish' ? 'Finish what you started' : 'Hold the fort'}><Empty>No positions like this in your analysed games yet. They appear as your Chess.com games are analysed.</Empty></Page>;
   const ex = shown[Math.min(i, shown.length - 1)];
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-6 py-3 sm:py-6 fade-in">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <div><a href="#/train" className="text-xs text-ink-400">← Train</a><h1 className="h-display text-xl sm:text-2xl">{mode === 'finish' ? 'Finish what you started' : 'Hold the fort'}</h1><p className="text-xs text-ink-400">{ex.title} · {i + 1} of {shown.length}</p></div>
-        <Segmented value={filter} onChange={(v) => { setFilter(v); setI(0); }} options={[{ value: 'all', label: 'All' }, { value: 'endgame', label: 'Endgames only' }]} />
-      </div>
-      <Solver key={ex.id} ex={ex} mode={mode} onNext={() => setI((i + 1) % shown.length)} />
-    </div>
+    <Solver key={ex.id} ex={ex} mode={mode} onNext={() => setI((i + 1) % shown.length)} title={mode === 'finish' ? 'Finish what you started' : 'Hold the fort'} icon={mode === 'finish' ? 'flag' : 'shield'} back="play"
+      right={<span className="text-sm text-ink-300 tabular-nums">{i + 1}/{shown.length}</span>}
+      progress={<div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-bold">{ex.title}</span><Segmented value={filter} onChange={(v) => { setFilter(v); setI(0); }} options={[{ value: 'all', label: 'All' }, { value: 'endgame', label: 'Endgames' }]} /></div>} />
   );
 }

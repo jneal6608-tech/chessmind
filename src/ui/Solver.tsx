@@ -2,17 +2,17 @@ import { Explained } from './Explained';
 // Solves one exercise. Tactics: find the move(s); engine-checked alternatives
 // that are just as good are accepted. Endgames: play the position out against
 // Stockfish until the goal is reached or missed.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Chess } from 'chess.js';
 import { Board, type Arrow } from './Board';
-import { Spinner } from './common';
+import { BoardLayout, Panel, Spinner } from './common';
+import { Icon, type IconName } from './Icon';
 import type { Exercise } from '../training/types';
 import { coachEngine, playEngine } from '../engine/browser';
 import { scoreOf, winPct, EngineCancelled } from '../engine/uci';
-import { tryMove, sanOf, formatLine, pvToSan, material, uid } from '../chess/util';
+import { tryMove, sanOf, formatLine, pvToSan, material } from '../chess/util';
 import { THEME_LABEL } from '../training/themes';
-import { attempts, srs } from '../store/db';
-import { nextCard } from '../training/srs';
+import { recordAttempt } from '../training/record';
 import { playSound } from '../services/sound';
 import { tryIdea, storyFor, explainThreat, type Verdict, type Step, type ThreatInfo } from '../coach/teach';
 import { CoachSays, type Mood } from './Coach';
@@ -25,7 +25,12 @@ import { levelFor } from '../coach/explain';
 
 export interface SolveResult { success: boolean; timeMs: number; hints: number }
 
-export function Solver({ ex, mode, theme, onDone, onNext }: { ex: Exercise; mode: string; theme?: string; onDone?: (r: SolveResult) => void; onNext?: () => void }) {
+export interface SolverProps {
+  ex: Exercise; mode: string; theme?: string; onDone?: (r: SolveResult) => void; onNext?: () => void;
+  /** Panel header, a line of progress under it, and a way out of the session. */
+  title?: string; icon?: IconName; back?: string | (() => void); right?: ReactNode; progress?: ReactNode; onEnd?: () => void;
+}
+export function Solver({ ex, mode, theme, onDone, onNext, title, icon = 'puzzle', back, right, progress, onEnd }: SolverProps) {
   const [fen, setFen] = useState(ex.fen);
   const [step, setStep] = useState(0); // index into solution (solver moves are even)
   const [state, setState] = useState<'solving' | 'checking' | 'wrong' | 'solved' | 'failed' | 'replying'>('solving');
@@ -96,8 +101,7 @@ export function Solver({ ex, mode, theme, onDone, onNext }: { ex: Exercise; mode
     if (recorded) return;
     setRecorded(true);
     const timeMs = Date.now() - t0.current;
-    await attempts.add({ id: uid(), exerciseId: ex.id, date: Date.now(), success, timeMs, theme: theme ?? ex.theme, kind: ex.kind, rating: ex.rating, hints, mode });
-    await srs.put(nextCard(await srs.get(ex.id), ex.id, success && hints === 0, timeMs));
+    await recordAttempt(ex, { success, timeMs, hints, mode, theme });
     playSound(success ? 'good' : 'bad');
     onDone?.({ success, timeMs, hints });
   }
@@ -259,19 +263,26 @@ export function Solver({ ex, mode, theme, onDone, onNext }: { ex: Exercise; mode
   const goalText = ex.goal === 'win' ? 'Win this position against Stockfish' : ex.goal === 'draw' ? 'Hold the draw against Stockfish' : ex.goal === 'hold' ? 'Find the move that holds' : 'Find the best move';
   const done = state === 'solved' || state === 'failed';
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
-      <div className="mx-auto w-full max-w-[min(100%,calc(100vh-190px))]">
-        <Board fen={fen} orientation={orientation} movable={(state === 'solving' || state === 'wrong') && !showStep && !replaying ? orientation : 'none'} onMove={onMove} lastMove={last} arrows={arrows} highlights={highlights} />
-      </div>
-      <div className="space-y-3">
-        <div className="card p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="chip text-brass-300 border-brass-600">{ex.title ?? THEME_LABEL[ex.theme] ?? ex.theme}</span>
-            <span className="text-xs text-ink-400 tabular-nums">{ex.source === 'game' ? 'from your game' : `difficulty ~${ex.rating}`}</span>
-          </div>
-          <div className="mt-3 flex items-center gap-2">
-            <span className={`h-4 w-4 rounded-full ring-1 ${side === 'w' ? 'bg-ink-100 ring-black/40' : 'bg-ink-950 ring-ink-400'}`} />
-            <span className="font-semibold">{side === 'w' ? 'White' : 'Black'} to move · {goalText}</span>
+    <BoardLayout
+      board={<Board fen={fen} orientation={orientation} movable={(state === 'solving' || state === 'wrong') && !showStep && !replaying ? orientation : 'none'} onMove={onMove} lastMove={last} arrows={arrows} highlights={highlights} theme={appData?.settings.boardTheme} coords={appData?.settings.showCoords} />}
+      panel={(
+        <Panel title={title ?? ex.title ?? THEME_LABEL[ex.theme] ?? 'Exercise'} icon={icon} back={back} right={right}
+          footer={(
+            <div className="grid grid-cols-2 gap-2">
+              {!done ? <>
+                <button className="btn" onClick={hint} disabled={state === 'checking' || state === 'replying'}><Icon name="bulb" size={20} />Hint{hints ? ` (${hints})` : ''}</button>
+                <button className="btn" onClick={reveal}>{playout ? 'Give up' : 'Show solution'}</button>
+              </> : <>
+                <button className="btn" onClick={retry}>Try again</button>
+                {onNext ? <button className="btn btn-primary" onClick={onNext}>Next</button> : <button className="btn btn-primary" onClick={() => history.back()}>Done</button>}
+              </>}
+            </div>
+          )}>
+          {progress && <div className="mb-3">{progress}</div>}
+          <div className={`flex items-center gap-3 rounded-lg p-3 ${state === 'solved' ? 'bg-brass-600/30' : state === 'failed' || state === 'wrong' ? 'bg-blunder/20' : 'bg-ink-900'}`}>
+            {state === 'solved' ? <Icon name="check" size={30} /> : state === 'failed' || state === 'wrong' ? <Icon name="cross" size={30} /> : <span className={`h-7 w-7 shrink-0 rounded ring-2 ${side === 'w' ? 'bg-white ring-white' : 'bg-ink-950 ring-ink-500'}`} />}
+            <span className="min-w-0 flex-1"><span className="block font-extrabold">{state === 'solved' ? 'Solved!' : state === 'failed' ? 'Here is the answer' : state === 'wrong' ? 'Not that one. Try again' : `${side === 'w' ? 'White' : 'Black'} to move`}</span><span className="block text-xs text-ink-300">{goalText}</span></span>
+            <span className="text-right text-xs text-ink-300 tabular-nums">{ex.source === 'game' ? 'your game' : ex.rating}</span>
           </div>
           {ex.played && <p className="mt-1 text-xs text-ink-400">In the game you played {sanOf(ex.fen, ex.played)}.</p>}
           {lastText && (
@@ -312,19 +323,11 @@ export function Solver({ ex, mode, theme, onDone, onNext }: { ex: Exercise; mode
           {state === 'checking' && <p className="mt-3 text-sm text-ink-300 flex items-center gap-2"><Spinner /> Checking your move with Stockfish…</p>}
           {state === 'replying' && playout && <p className="mt-3 text-sm text-ink-300 flex items-center gap-2"><Spinner /> Engine is thinking…</p>}
           {playout && ex.explanation && <p className="mt-3 text-xs text-ink-400"><Explained text={ex.explanation} /></p>}
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          {!done ? <>
-            <button className="btn" onClick={hint} disabled={state === 'checking' || state === 'replying'}>💡 Hint{hints ? ` (${hints})` : ''}</button>
-            <button className="btn" onClick={reveal}>{playout ? 'Give up' : 'Show solution'}</button>
-          </> : <>
-            <button className="btn" onClick={retry}>↻ Try again</button>
-            {onNext ? <button className="btn btn-primary" onClick={onNext}>Next →</button> : <button className="btn btn-primary" onClick={() => history.back()}>Done</button>}
-          </>}
-        </div>
-        {hints > 0 && !done && <p className="text-xs text-ink-500">Hints count as half a success for your training rating.</p>}
-      </div>
-    </div>
+          {hints > 0 && !done && <p className="mt-3 text-xs text-ink-400">Hints count as half a success for your training rating.</p>}
+          {onEnd && <button className="btn btn-ghost btn-sm mt-4" onClick={onEnd}>End session</button>}
+        </Panel>
+      )}
+    />
   );
 }
 function coachMood(state: string, hints: number): Mood {

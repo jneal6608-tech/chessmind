@@ -98,6 +98,17 @@ export function Board(p: BoardProps) {
     });
   }, [p.fen, p.orientation, p.movable, p.lastMove?.[0], p.lastMove?.[1], JSON.stringify(p.arrows), JSON.stringify(p.highlights), p.coords, p.animation]);
 
+  // chessground rounds the board down to whole squares; labels and badges follow it.
+  const [fit, setFit] = useState(0);
+  useEffect(() => {
+    if (!el.current) return;
+    const measure = () => { const d = window.devicePixelRatio || 1; setFit(Math.floor(((el.current?.clientWidth ?? 0) * d) / 8) * 8 / d); };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el.current);
+    return () => ro.disconnect();
+  }, []);
+
   const choose = (piece: 'q' | 'r' | 'b' | 'n') => {
     if (!promo) return;
     const uci = promo.from + promo.to + piece;
@@ -114,6 +125,7 @@ export function Board(p: BoardProps) {
   const shell = (
     <div className={`board-shell theme-${p.theme ?? 'green'}${p.blind ? ` blind-${p.blind}` : ''}`}>
       <div ref={el} className="cg-wrap" />
+      <div className="pointer-events-none absolute left-0 top-0 z-[3]" style={fit ? { width: fit, height: fit } : { inset: 0 }}>
       {inside && [...ranks].map((r, i) => <span key={r} className="coord-in" style={{ left: '.7%', top: `${i * 12.5 + 0.8}%`, color: i % 2 ? 'var(--coord-dark)' : 'var(--coord-light)' }}>{r}</span>)}
       {inside && [...files].map((f, i) => <span key={f} className="coord-in" style={{ right: `${(7 - i) * 12.5 + 0.7}%`, bottom: '.7%', color: i % 2 ? 'var(--coord-light)' : 'var(--coord-dark)' }}>{f}</span>)}
       {p.badge && (() => {
@@ -124,6 +136,7 @@ export function Board(p: BoardProps) {
             style={{ left: `${(col + 1) * 12.5}%`, top: `${row * 12.5}%` }}>{p.badge.glyph}</div>
         );
       })()}
+      </div>
       {promo && (
         <div className="promo-overlay" onClick={cancelPromo} role="dialog" aria-label="Choose promotion piece">
           <div className="flex w-full justify-center" onClick={(e) => e.stopPropagation()}>
