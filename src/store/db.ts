@@ -207,7 +207,8 @@ export function mergeKv(key: string, cur: unknown, inc: unknown): unknown {
     }
     case 'sync': { const c = cur as R, i = inc as R; return c.username === i.username ? ((Number(i.newestEnd) || 0) > (Number(c.newestEnd) || 0) ? i : c) : c; }
     case 'rushBest': { const c = cur as Record<string, number>, i = inc as Record<string, number>; const o = { ...c }; for (const [k2, v] of Object.entries(i)) o[k2] = Math.max(o[k2] ?? 0, v); return o; }
-    case 'exams': return { ...(inc as R), ...(cur as R) };
+    case 'watched': return [...new Set([...(cur as string[]), ...(inc as string[])])];
+    case 'dailyPuzzles': case 'exams': return { ...(inc as R), ...(cur as R) };
     case 'blindLevel': return Math.max(Number(cur) || 1, Number(inc) || 1);
     case 'woodpecker': {
       // Keep the set with more solved answers.

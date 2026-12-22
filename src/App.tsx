@@ -28,6 +28,7 @@ const CoachPage = lazy(() => import('./pages/Coach').then((m) => ({ default: m.C
 const SettingsPage = lazy(() => import('./pages/Settings').then((m) => ({ default: m.SettingsPage })));
 const ExamPage = lazy(() => import('./pages/Exam').then((m) => ({ default: m.ExamPage })));
 const TransferPage = lazy(() => import('./pages/Transfer').then((m) => ({ default: m.TransferPage })));
+const WatchPage = lazy(() => import('./pages/Watch').then((m) => ({ default: m.WatchPage })));
 const FilmPage = lazy(() => import('./pages/Film').then((m) => ({ default: m.FilmPage })));
 
 function Shell({ active, status, error, update, online, syncing, children }: { active: string; status: string; error?: string; update: boolean; online: boolean; syncing: boolean; children: ReactNode }) {
@@ -134,6 +135,7 @@ export function App() {
     case 'learn': case 'principles': content = <PrinciplesPage route={rest} />; break;
     case 'coach': content = <CoachPage key={rest[0] ?? 'free'} fenParam={rest[0]} />; break;
     case 'settings': content = <SettingsPage />; break;
+    case 'watch': content = <WatchPage route={rest} />; break;
     case 'exam': content = <ExamPage />; break;
     case 'film': content = <FilmPage />; break;
     case 'transfer': case 'backup': content = <TransferPage />; break;
