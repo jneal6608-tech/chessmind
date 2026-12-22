@@ -108,9 +108,9 @@ export const CORE_KEYS = CORE.map((c) => c.key);
 
 function trainingThemes(key: string): string[] {
   switch (key) {
-    case 'tactics': return ['fork', 'pin', 'skewer', 'discovered', 'capture_hanging', 'winning_capture', 'mate_in_1', 'mate_in_2', 'mate_in_3', 'back_rank', 'advantage', 'promotion'];
+    case 'tactics': return ['fork', 'pin', 'skewer', 'discovered', 'capture_hanging', 'winning_capture', 'mate_in_1', 'mate_in_2', 'mate_in_3', 'back_rank', 'advantage', 'promotion', 'trapped', 'remove_defender', 'deflection', 'attraction', 'intermezzo', 'xray', 'interference', 'clearance', 'double_check', 'smothered'];
     case 'defense': return ['defense', 'mating_threat', 'img_hidden'];
-    case 'attack': return ['mating_threat', 'mate_in_2', 'mate_in_3', 'img_sac'];
+    case 'attack': return ['mating_threat', 'mate_in_2', 'mate_in_3', 'mate_long', 'king_attack', 'sacrifice', 'smothered', 'img_sac'];
     case 'imagination': return ['img_brilliant', 'img_storm', 'img_prophylaxis', 'img_target', 'img_hidden', 'img_sac', 'img_dream', 'eg_tactic'];
     case 'calculation': return ['mate_in_3', 'calc_visualize', 'calc_count', 'think'];
     case 'endgame': return ['eg_pawn', 'eg_opposition', 'eg_rook', 'eg_minor', 'eg_queen', 'eg_conversion', 'eg_draw', 'eg_mate', 'eg_tactic'];

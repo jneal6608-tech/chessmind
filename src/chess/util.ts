@@ -1,5 +1,6 @@
 // Board helpers on top of chess.js: geometry, static exchange evaluation,
 // material, game phase and structural features. No engine calls here.
+import { make, rawMoves, rawSquare, unmake } from './fast';
 import { Chess, type Square, type PieceSymbol, type Color } from 'chess.js';
 
 export const VAL: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
@@ -69,14 +70,15 @@ export function see(fen: string, target: Square): number {
 }
 function seeRec(c: Chess, target: Square, depth: number): number {
   if (depth > 12) return 0;
-  const caps = c.moves({ verbose: true }).filter((m) => m.to === target && m.captured);
+  const to = rawSquare(target);
+  const caps = rawMoves(c).filter((m) => m.to === to && m.captured);
   if (!caps.length) return 0;
   caps.sort((a, b) => VAL[a.piece] - VAL[b.piece]);
   const m = caps[0];
   const gain = VAL[m.captured!] + (m.promotion ? VAL[m.promotion] - 1 : 0);
-  c.move(m);
+  make(c, m);
   const reply = seeRec(c, target, depth + 1);
-  c.undo();
+  unmake(c);
   return Math.max(0, gain - reply);
 }
 /** Net material result of one specific capture (can be negative). */

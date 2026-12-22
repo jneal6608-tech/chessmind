@@ -64,6 +64,8 @@ export const THEME_LABEL: Record<string, string> = {
   promotion: 'Promotion', positional: 'Best positional move', opening: 'Opening', own: 'Your game',
   eg_pawn: 'Pawn endgame', eg_opposition: 'Opposition', eg_rook: 'Rook endgame', eg_minor: 'Minor-piece endgame',
   eg_queen: 'Queen endgame', eg_conversion: 'Convert the win', eg_draw: 'Hold the draw', eg_mate: 'Basic mate', eg_tactic: 'Endgame tactic',
+  smothered: 'Smothered mate', mate_long: 'Mate in 4+', double_check: 'Double check', zugzwang: 'Zugzwang', trapped: 'Trapped piece', interference: 'Interference', clearance: 'Clearance',
+  xray: 'X-ray attack', intermezzo: 'In-between move', remove_defender: 'Remove the defender', deflection: 'Deflection', attraction: 'Attraction', quiet: 'Quiet move', sacrifice: 'Sacrifice', king_attack: 'Attack on the king',
 };
 
 const MOTIF_THEME: Record<string, string> = {

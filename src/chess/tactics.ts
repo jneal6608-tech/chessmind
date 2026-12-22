@@ -5,6 +5,7 @@
 // captures until the dust settles (quiescence), counting material only.
 import { Chess, type Color, type Square } from 'chess.js';
 import { VAL, tryMove } from './util';
+import { make, rawMoves, rawSquare, unmake } from './fast';
 
 const MATE = 1000;
 
@@ -23,7 +24,7 @@ interface Budget { n: number }
 function qs(c: Chess, alpha: number, beta: number, depth: number, b: Budget): number {
   b.n++;
   const inCheck = c.isCheck();
-  const all = c.moves({ verbose: true });
+  const all = rawMoves(c);
   if (!all.length) return inCheck ? -MATE : 0;
   const stand = balance(c, c.turn());
   if (!inCheck) {
@@ -35,9 +36,9 @@ function qs(c: Chess, alpha: number, beta: number, depth: number, b: Budget): nu
   moves.sort((x, y) => (VAL[y.captured ?? 'p'] * 10 - VAL[y.piece]) - (VAL[x.captured ?? 'p'] * 10 - VAL[x.piece]));
   let best = inCheck ? -MATE : alpha;
   for (const m of moves) {
-    c.move(m);
+    make(c, m);
     const v = -qs(c, -beta, -Math.max(alpha, best), depth - 1, b);
-    c.undo();
+    unmake(c);
     if (v > best) best = v;
     if (best >= beta) return best;
   }
@@ -60,16 +61,16 @@ export function moveGain(fen: string, uci: string): number {
   const before = balance(c, me);
   if (!tryMove(c, uci)) return 0;
   let value: number;
-  const replies = c.moves({ verbose: true });
+  const replies = rawMoves(c);
   if (!replies.length) value = c.isCheck() ? MATE : balance(c, me);
   else {
     const b: Budget = { n: 0 };
     // Opponent picks the reply that is best for them.
     let bestForThem = -Infinity;
     for (const r of replies) {
-      c.move(r);
+      make(c, r);
       const v = -qs(c, -Infinity, -bestForThem, 6, b); // from their point of view
-      c.undo();
+      unmake(c);
       if (v > bestForThem) bestForThem = v;
     }
     // qs above returns "us" view after their move; negate twice → their view.
@@ -91,13 +92,14 @@ export function threatOn(fen: string, sq: Square, by: Color): number {
 }
 function seeOn(c: Chess, target: Square, d: number): number {
   if (d > 12) return 0;
-  const caps = c.moves({ verbose: true }).filter((m) => m.to === target && m.captured);
+  const to = rawSquare(target);
+  const caps = rawMoves(c).filter((m) => m.to === to && m.captured);
   if (!caps.length) return 0;
   caps.sort((a, b) => VAL[a.piece] - VAL[b.piece]);
   const m = caps[0];
   const gain = VAL[m.captured!];
-  c.move(m);
+  make(c, m);
   const reply = seeOn(c, target, d + 1);
-  c.undo();
+  unmake(c);
   return Math.max(0, gain - reply);
 }

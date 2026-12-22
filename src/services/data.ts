@@ -26,7 +26,7 @@ export interface AppData {
 export async function loadAll(): Promise<AppData> {
   const [games, attempts, cards, own, ratings, repertoire, settings, lessons] = await Promise.all([G.all(), A.all(), S.all(), E.all(), R.all(), REP.all(), getSettings(), getLessons()]);
   return {
-    games, attempts, cards: new Map(cards.map((c) => [c.exerciseId, c])), exercises: [...own, ...BANK], ownExercises: own,
+    games, attempts, cards: new Map(cards.map((c) => [c.exerciseId, c])), exercises: [...own, ...BANK], ownExercises: own.filter((e) => e.source === 'game'),
     ratings, repertoire, settings, profile: buildProfile(games, attempts), strength: estimateStrength(games, settings.startingElo), lessons,
   };
 }
