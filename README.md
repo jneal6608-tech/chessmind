@@ -13,30 +13,34 @@ Screen), Android, Chromebooks and desktops, offline included.
 
 ## Using it every day
 
-- **Today**: what happened since you were last here (games, rating change, best
-  and worst moments), a plan that fits 10/20/45 minutes, your **weak spots by
-  kind** (skill, situation, side of the board, square, file, key-square
-  position type, opening line, repertoire hole, endgame type, tactic, habit),
-  what you're good at, discoveries, ratings, skill bars, the road to 2500, your
-  style and a report card.
-- **Play** bots with **Coach mode** (every move graded as you play, threat hints,
-  retry), **Rewind & replay** a lost game from your mistake, **Nemesis bots** that
-  steer into your worst lines, **blindfold** games and opening-line practice.
-- **Train**: rated puzzles, Puzzle Rush, Pressure cooker, your mistakes, spaced
-  reviews, Board-map drills, Mistake-DNA drills, Finish what you started / Hold
-  the fort, Calculation, Imagination, Board vision, Chess language, Thinking
-  trainer, Blindfold ladder, endgames, monthly exam, weekly film.
-- **Games**: every game with accuracy, Chess.com accuracy (when Chess.com
-  reviewed it), estimated game rating and 2500-Shadow score; sync and import.
-- **Progress**: skill ratings, Board Map heatmap, style and Style Mirror,
-  Mistake DNA, calculation horizon, tilt guard, 2500 Shadow, charts.
-- **Lessons** and **Openings** (recommended for you, your lines, 34 courses), with an
-  **opening explorer** on every position of your lines: what masters play and what
-  players **at your rating and time control** play (Lichess opening database),
-  "prepare" flags for common replies you haven't faced yet, and **Guess the
-  master's move** through master games in your own openings.
-- **Woodpecker cycles**: one fixed set (your missed puzzles and game mistakes
-  first), solved again and again, each cycle in about half the time.
+The layout follows Chess.com's: menu on the left (tabs at the bottom on a phone),
+board on the left, panel on the right.
+
+- **Home**: what happened since you were last here, today's plan for 10/20/45
+  minutes, your next lesson, the daily puzzle, your weak spots by kind (skill,
+  side of the board, square, file, opening line, endgame type, tactic, habit),
+  ratings, and the road to your target.
+- **Play** bots with **Coach mode** (every move graded as you play, threats, hints,
+  undo), **Nemesis bots** that steer into your worst lines, **blindfold** games,
+  opening-line practice, and replays of a lost game from your mistake.
+- **Puzzles**: rated puzzles with a path of levels, Puzzle Rush, daily puzzle,
+  custom puzzles by theme and rating, Pressure cooker, your own mistakes. About
+  40,000 puzzles from the Lichess puzzle database, chosen around your level and
+  your weak themes.
+- **Learn**: **your path** (lessons ordered by what your games need), courses,
+  explainer videos, and board challenges at the end of each lesson.
+- **Openings**: 34 courses with lines to learn, practise and explore, videos,
+  model games, typical puzzles, your own results, repertoire holes, master games
+  and what players at your rating play (Lichess opening explorer).
+- **Train**: Calculation, Imagination, Board vision, Chess language, Thinking
+  trainer, Blindfold ladder, Woodpecker cycles, endgames, Finish what you
+  started / Hold the fort, monthly exam, weekly film.
+- **Games**: every game with accuracy and estimated rating, and a **Game Review**
+  with a coach comment for every move, key moments and Retry on every mistake.
+- **Stats**: skill ratings, Board map, style and Style Mirror, Mistake DNA,
+  calculation horizon, tilt guard, 2500 Shadow, charts.
+- **Watch**: all explainer videos by topic. They are public YouTube videos by the
+  channels named under each one, and play from YouTube when you press play.
 - **Move your data** between iPhone and laptop: share a backup (Files / iCloud
   Drive / AirDrop) and import it on the other device; importing merges.
 
@@ -96,11 +100,11 @@ FULL_ENGINE=1 npm run build
 ### Launch on your phone and computer
 
 - **iPhone:** open the site in **Safari** → Share → **Add to Home Screen** → open
-  ChessMind from the new icon → enter your Chess.com username on Today.
+  ChessMind from the new icon → enter your Chess.com username on Home.
 - **Android:** open in Chrome → menu → **Install app**.
 - **Computer:** open in Chrome or Edge → the install icon in the address bar
   (**Install ChessMind**) gives it its own window and Dock/taskbar icon. In
-  Settings → Analysis, choose **Stockfish 19 full** for stronger reviews.
+  Settings → Coach and engine, choose **Stockfish 19 full** for stronger reviews.
 - **Both:** Chess.com games sync on each device by themselves. To carry training
   progress across, use Settings → **Move data between devices**.
 
@@ -131,13 +135,16 @@ analyses new games and recomputes every rating and the plan.
 | Your repertoire tree from your games and its holes | `src/analysis/repertoire.ts` |
 | Mistake DNA (named habits) | `src/analysis/mistakeDna.ts` |
 | Calculation horizon, tilt guard, 2500 Shadow, forecast and levers, report card, chess-language level, since-last-visit recap | `src/analysis/insights.ts` |
-| Weak-spot slots, strengths, discoveries for Today | `src/services/coach.ts` |
+| Weak-spot slots, strengths, discoveries for Home | `src/services/coach.ts` |
 | Coach voice for game review (Chess.com Game Review style) | `src/coach/voice.ts` |
 | Puzzle rating (Glicko) | `src/training/puzzleRating.ts` |
 | Vision, calculation, imagination and chess-language drills | `src/training/drills.ts`, `src/ui/drills/*` |
 | Notation ↔ words (tap any move in coach text) | `src/chess/language.ts`, `src/ui/Explained.tsx` |
 | Woodpecker cycles | `src/training/woodpecker.ts`, `src/ui/drills/Woodpecker.tsx` |
-| Opening explorer (masters, your level), master games, guess the move | `src/services/explorer.ts`, `src/ui/GuessMaster.tsx`, `src/pages/Openings.tsx` |
+| Opening explorer (masters, your level), master games, guess the move | `src/services/explorer.ts`, `src/ui/GuessMaster.tsx`, `src/pages/openings/*` |
+| Puzzle library: files per rating band, choice around your level and weak themes | `src/training/library.ts`, `public/puzzles/`, built by `scripts/build-puzzle-library.ts` |
+| Lessons, courses and your path | `src/data/courses.ts`, `src/training/path.ts`, `src/pages/Learn.tsx`, `src/pages/Lesson.tsx` |
+| Explainer videos (checked by `scripts/check-videos.ts`) | `src/data/videos.ts`, `src/ui/Video.tsx`, `src/pages/Watch.tsx` |
 | Moving data between devices (merge rules) | `src/store/db.ts` (`mergeKv`, `preferIncoming`), `src/pages/Transfer.tsx` |
 
 ### How the skill ratings work
@@ -152,7 +159,7 @@ and shown with a wider ±. These are estimates for coaching, not official rating
 
 ### Teaching style
 Chess.com's teaching method, rebuilt (no Chess.com text, video or artwork is
-used): Game Review with a coach comment for every move, the same move classes and
+used; the videos are public YouTube videos): Game Review with a coach comment for every move, the same move classes and
 the published thresholds behind them (by winning chances lost), estimated game
 rating, key moments, "Best", "Show follow-up" and **Retry** on every mistake,
 **Learn from mistakes**, rated puzzles with +/- per puzzle, Puzzle Rush, lessons
@@ -166,7 +173,7 @@ marked, never hidden.
 - **Plain-words stories.** Every engine line is told move by move ("they take your
   queen with the knight…") and ends with what you actually win or lose
   ("you give up your queen for a knight").
-- **Try it yourself.** In game reviews, exercises and the AI Coach you can play your
+- **Try it yourself.** In game reviews, exercises and Ask the coach you can play your
   own idea; Stockfish answers and the coach explains why it works or fails, shows it
   on the board step by step, and lets you try again.
 - **Tap a term.** Chess terms (fork, pin, opposition, passed pawn…) are used
@@ -177,7 +184,7 @@ marked, never hidden.
 
 - **Your coach.** A 2D illustrated coach guides every exercise and lesson; the mood
   changes with how you are doing (`src/ui/Coach.tsx`).
-- **Road to 2000** (dashboard). Your games measured against a ~2000 player: blunders and
+- **Road to 2000** (Home). Your games measured against a ~2000 player: blunders and
   mistakes per game, accuracy per phase, conversion of winning positions, opening
   health, fast-move errors, colour split and tactics rating. The biggest gaps become
   ranked findings with the lesson and drill that fix them, plus a 7-day plan
@@ -189,7 +196,7 @@ marked, never hidden.
   prophylaxis (stopping their threat), new threats, pawn breaks, space and the engine's
   plan (`src/coach/positional.ts`). Every comparison opens a board where you play both
   sides to test the follow-ups.
-- **Principles** (`#/principles`). 32 guided lessons (thinking, openings, pawn
+- **Principles** (under Learn). 32 guided lessons (thinking, openings, pawn
   structures, pieces, strategy, attack and defence, endgames) at club, advanced and
   expert level, with engine-checked "your move" challenges. Lessons that fix your own
   weaknesses are recommended first (`src/data/principles.ts`). Every lesson has at least
@@ -276,11 +283,12 @@ the browser and sent only to `api.anthropic.com`.
 
 ## Licences
 Stockfish (GPLv3), chessground (GPLv3), chess.js (BSD-2), cburnett pieces
-(GPLv2+), Lichess chess-openings names (CC0). ChessMind is therefore GPLv3.
+(GPLv2+), Lichess chess-openings names (CC0), Lichess puzzle database (CC0). Videos belong to
+their channels and are only embedded. ChessMind is therefore GPLv3.
 
 ## Tests
 
-`npm test` runs 285 tests (Vitest, Stockfish running in Node):
+`npm test` runs 331 tests (Vitest, Stockfish running in Node):
 
 - **Rules** (`tests/rules.test.ts`): legal destinations, pins, castling (both
   sides, through/out of check, lost rights), en passant (and its expiry),
@@ -316,16 +324,15 @@ play-outs vs Stockfish, the coach, opening practice, and layouts at phone width.
   your real ratings.
 - **Cause classification is heuristic.** Each cause carries a confidence; low
   confidence is shown as such.
-- **The exercise bank is modest** (about 850 positions, including 200+ endgame tactics, plus 14 theory endgames and classic endgame studies), weighted toward
-  material-winning tactics and defence; mates and skewers are fewer. Your own
-  games add exercises continuously, and the generator can be run longer.
+- **Videos** need a connection and can be taken down by their channels;
+  `scripts/check-videos.ts` finds ones that no longer play.
 - **Chess.com sync** uses the public API from the browser. The build sandbox
   could not reach chess.com, so the sync was tested against recorded-format
   fixtures (unit tests and a browser run with a mocked API), not the live site.
 - **The opening explorer** uses the free Lichess explorer API from the browser. It
   was tested against recorded-format fixtures, not the live service (no network
   access from the build sandbox). If Lichess requires a token for it, add a free
-  personal token in Settings → Opening database; you don't need to play on Lichess.
+  personal token in Settings → Coach and engine; you don't need to play on Lichess.
 - **Skill, square and opening ratings are estimates** built from accuracy and
   results; with few games they lean toward your overall rating.
 - **The Claude coach** is optional and was not tested live (no API key in the

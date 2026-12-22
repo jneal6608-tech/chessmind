@@ -31,11 +31,11 @@ self.addEventListener('fetch', (e) => {
   if (isVersion) return;
   if (isPage) {
     // Network first, so a new version arrives as soon as you are online.
-    e.respondWith(fetch(e.request).then((r) => { const copy = r.clone(); caches.open('cm-' + VERSION).then((c) => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request).then((r) => r || caches.match('./index.html'))));
+    e.respondWith(fetch(e.request).then((r) => { const copy = r.clone(); caches.open('cm-' + VERSION).then((c) => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request, { ignoreVary: true }).then((r) => r || caches.match('./index.html', { ignoreVary: true }))));
     return;
   }
   // Hashed assets and the engine never change: cache first.
-  e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok) { const copy = r.clone(); caches.open('cm-' + VERSION).then((c) => c.put(e.request, copy)); } return r; })));
+  e.respondWith(caches.match(e.request, { ignoreVary: true }).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok) { const copy = r.clone(); caches.open('cm-' + VERSION).then((c) => c.put(e.request, copy)); } return r; })));
 });
 `;
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: sw });

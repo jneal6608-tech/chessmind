@@ -59,6 +59,15 @@ export function Board(p: BoardProps) {
     return () => { api.current?.destroy(); api.current = null; };
   }, []);
 
+  // Report the move. If the screen doesn't take it (a wrong answer, a candidate
+  // you only name), the position stays the same: slide the piece back.
+  const [refused, setRefused] = useState(0);
+  const played = (uci: string) => {
+    const before = fenRef.current;
+    onMoveRef.current?.(uci);
+    setTimeout(() => { if (fenRef.current === before) setRefused((n) => n + 1); }, 600);
+  };
+
   useEffect(() => {
     const a = api.current;
     if (!a) return;
@@ -87,7 +96,7 @@ export function Board(p: BoardProps) {
               setPromo({ from: orig, to: dest, color: piece.color });
               return;
             }
-            onMoveRef.current?.(orig + dest);
+            played(orig + dest);
           },
         },
       },
@@ -98,7 +107,7 @@ export function Board(p: BoardProps) {
         autoShapes: (p.arrows ?? []).map((ar): DrawShape => ({ orig: ar.from as Key, dest: ar.to as Key, brush: BRUSH[ar.color ?? 'green'] })),
       },
     });
-  }, [p.fen, p.orientation, p.movable, p.lastMove?.[0], p.lastMove?.[1], JSON.stringify(p.arrows), JSON.stringify(p.highlights), p.coords, p.animation]);
+  }, [p.fen, p.orientation, p.movable, p.lastMove?.[0], p.lastMove?.[1], JSON.stringify(p.arrows), JSON.stringify(p.highlights), p.coords, p.animation, refused]);
 
   // chessground rounds the board down to whole squares; labels and badges follow it.
   const [fit, setFit] = useState(0);
@@ -115,9 +124,9 @@ export function Board(p: BoardProps) {
     if (!promo) return;
     const uci = promo.from + promo.to + piece;
     setPromo(null);
-    onMoveRef.current?.(uci);
+    played(uci);
   };
-  const cancelPromo = () => { setPromo(null); api.current?.set({ fen: fenRef.current }); };
+  const cancelPromo = () => { setPromo(null); setRefused((n) => n + 1); };
 
   const white = (p.orientation ?? 'white') === 'white';
   const files = white ? 'abcdefgh' : 'hgfedcba';

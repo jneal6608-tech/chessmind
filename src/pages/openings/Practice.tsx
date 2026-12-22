@@ -1,6 +1,7 @@
 // Play one line from memory; the result schedules its next review.
 import { useEffect, useState } from 'react';
 import { Chess } from 'chess.js';
+import { Icon } from '../../ui/Icon';
 import { Board } from '../../ui/Board';
 import { BoardLayout, Panel, Page, Empty, Bar } from '../../ui/common';
 import { CoachSays } from '../../ui/Coach';
@@ -21,6 +22,10 @@ export function PracticeView({ data, lineId }: { data: AppData; lineId: string }
   const [msg, setMsg] = useState('');
   const [done, setDone] = useState(false);
   const [t0] = useState(Date.now());
+  const [help, setHelp] = useState(0); // 1 the idea, 2 the move
+  // A wrong move stays on the board for a moment, then goes back.
+  const [tried, setTried] = useState<{ fen: string; uci: string } | null>(null);
+  useEffect(() => { if (!tried) return; const t = setTimeout(() => setTried(null), 900); return () => clearTimeout(t); }, [tried]);
   const [wrongSq, setWrongSq] = useState<string | null>(null);
   const userIdx = (i: number) => (line!.color === 'w' ? i % 2 === 0 : i % 2 === 1);
   // The app plays the other side automatically, and records the result at the end.
@@ -41,29 +46,39 @@ export function PracticeView({ data, lineId }: { data: AppData; lineId: string }
   const ch = new Chess();
   for (const u of line.uci.slice(0, ply)) tryMove(ch, u);
   function onMove(uci: string) {
-    if (done || !userIdx(ply)) return;
+    if (done || tried || !userIdx(ply)) return;
     const expected = line!.uci[ply];
-    if (uci === expected) { setPly(ply + 1); setMsg(`Correct. ${teachMove(ch.fen(), expected, line!.color, line!.notes[ply]).text}`); setWrongSq(null); playSound('move'); }
+    if (uci === expected) { setPly(ply + 1); setMsg(`Correct. ${teachMove(ch.fen(), expected, line!.color, line!.notes[ply]).text}`); setWrongSq(null); setHelp(0); playSound('move'); }
     else {
       setErrors((e) => e + 1);
-      const san = new Chess(ch.fen()).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] as 'q' | undefined })?.san;
+      const after = new Chess(ch.fen());
+      const san = after.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] as 'q' | undefined })?.san;
       const t = teachMove(ch.fen(), expected, line!.color, line!.notes[ply]);
       setMsg(`${san} is not the repertoire move. The idea of the book move: ${t.clue}`);
+      setTried({ fen: after.fen(), uci });
       setWrongSq(expected.slice(0, 2));
       playSound('bad');
     }
   }
+  // Help counts as a mistake, so the line comes back sooner.
+  function hint() {
+    const t = teachMove(ch.fen(), line!.uci[ply], line!.color, line!.notes[ply]);
+    if (!help) setErrors((e) => e + 1);
+    setMsg(help ? `The book move is ${line!.san[ply]}. ${t.text}` : `The idea of the book move: ${t.clue}`);
+    setHelp(help ? 2 : 1);
+  }
+  const want = !done && help === 2 && userIdx(ply) ? line.uci[ply] : null;
   const lastU = ply > 0 ? line.uci[ply - 1] : undefined;
   const back = line.courseId ? `openings/course/${line.courseId}` : 'openings/repertoire';
   return (
     <BoardLayout
-      board={<Board fen={ch.fen()} orientation={line.color === 'w' ? 'white' : 'black'} movable={!done && userIdx(ply) ? (line.color === 'w' ? 'white' : 'black') : 'none'} onMove={onMove}
-        lastMove={lastU ? [lastU.slice(0, 2), lastU.slice(2, 4)] : undefined} highlights={wrongSq && errors > 1 ? { [wrongSq]: 'hl-info' } : undefined} theme={data.settings.boardTheme} coords={data.settings.showCoords} />}
+      board={<Board fen={tried?.fen ?? ch.fen()} orientation={line.color === 'w' ? 'white' : 'black'} movable={!done && !tried && userIdx(ply) ? (line.color === 'w' ? 'white' : 'black') : 'none'} onMove={onMove}
+        lastMove={!tried && lastU ? [lastU.slice(0, 2), lastU.slice(2, 4)] : undefined} arrows={want && !tried ? [{ from: want.slice(0, 2), to: want.slice(2, 4), color: 'green' }] : []} highlights={tried ? { [tried.uci.slice(0, 2)]: 'hl-bad', [tried.uci.slice(2, 4)]: 'hl-bad' } : wrongSq && errors > 1 ? { [wrongSq]: 'hl-info' } : undefined} theme={data.settings.boardTheme} coords={data.settings.showCoords} />}
       panel={(
-        <Panel title={line.name} icon="book" back={back} footer={done ? <div className="flex gap-2"><button className="btn flex-1" onClick={() => { setPly(0); setErrors(0); setDone(false); setMsg(''); }}>Again</button><button className="btn btn-primary flex-1" onClick={() => go(back)}>Done</button></div> : undefined}>
+        <Panel title={line.name} icon="book" back={back} footer={done ? <div className="flex gap-2"><button className="btn flex-1" onClick={() => { setPly(0); setErrors(0); setDone(false); setMsg(''); setHelp(0); setWrongSq(null); }}>Again</button><button className="btn btn-primary flex-1" onClick={() => go(back)}>Done</button></div> : <button className="btn w-full" disabled={!userIdx(ply) || help >= 2} onClick={hint}><Icon name="bulb" size={20} />{help ? 'Show the move' : 'Hint'}</button>}>
           <Bar value={ply} max={line.uci.length} />
           <div className="mt-4"><CoachSays mood={done ? (errors ? 'happy' : 'cool') : wrongSq ? 'concerned' : 'thinking'}>
-            {done ? (errors ? `Finished with ${errors} mistake${errors === 1 ? '' : 's'}. This line comes back tomorrow.` : 'Perfect! This line comes back after a longer break.') : msg ? <Explained text={msg} /> : `Play the ${line.color === 'w' ? 'White' : 'Black'} moves from memory. I'll play the other side.`}
+            {done ? (errors ? `Finished with ${errors} mistake${errors === 1 ? '' : 's'} or hint${errors === 1 ? '' : 's'}. This line comes back tomorrow.` : 'Perfect! This line comes back after a longer break.') : msg ? <Explained text={msg} /> : `Play the ${line.color === 'w' ? 'White' : 'Black'} moves from memory. I'll play the other side.`}
           </CoachSays></div>
           <p className="mt-4 text-sm font-bold leading-relaxed text-ink-200">{formatLine(new Chess().fen(), line.san.slice(0, ply))}</p>
           {line.trap && ply > line.trap.badPly && <p className="mt-3 text-sm text-miss">{line.trap.text}</p>}
