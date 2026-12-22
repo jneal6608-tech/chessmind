@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Square } from 'chess.js';
 import { MiniBoard } from '../MiniBoard';
 import { Board } from '../Board';
-import { Card, Segmented } from '../common';
+import { Segmented } from '../common';
 import { CoachSays } from '../Coach';
 import { DrillShell, DrillLayout, Choice, useDrill } from './common';
 import { memoryDrill, scanDrill, countDrill, knightRoute, knightSteps, squaresOf, ALL_SQUARES, rng, pickOne } from '../../training/drills';
@@ -22,8 +22,7 @@ export function VisionDrills({ theme, initial }: { theme: string; initial?: stri
   const [kind, setKind] = useState<Kind>((KINDS.find((k) => k.value === initial)?.value) ?? 'coords');
   const d = useDrill(`vis_${kind}`);
   return (
-    <DrillShell title="Board vision" marks={d.marks} intro={KINDS.find((k) => k.value === kind)!.text}>
-      <div className="mb-4"><Segmented value={kind} onChange={setKind} options={KINDS.map((k) => ({ value: k.value, label: k.label }))} /></div>
+    <DrillShell title="Board vision" icon="eye" kinds={KINDS} kind={kind} onKind={(k) => setKind(k as Kind)} marks={d.marks} intro={KINDS.find((k) => k.value === kind)!.text}>
       {kind === 'coords' && <Coords theme={theme} rec={d.record} />}
       {kind === 'memory' && <Memory theme={theme} rec={d.record} />}
       {kind === 'scan' && <Scan theme={theme} rec={d.record} />}
@@ -52,12 +51,12 @@ function Coords({ theme, rec }: { theme: string; rec: Rec }) {
       else setRun({ ...run, miss: run.miss + 1, flash: '!' + s });
     }} overlay={run?.flash ? { [run.flash.replace('!', '')]: run.flash.startsWith('!') ? 'rgba(224,90,79,.6)' : 'rgba(79,179,154,.6)' } : {}} />}
       side={<>
-        <Card>
+        <div>
           {run ? <><div className="text-center"><div className="label">Find</div><div className="h-display text-6xl text-brass-300">{run.target}</div><div className="mt-2 text-sm text-ink-300 tabular-nums">{(left / 1000).toFixed(1)}s · {run.score} found · {run.miss} misses</div></div></>
             : <div className="text-center"><p className="text-sm text-ink-300">Best this session: <b>{best}</b>. 15+ in 30 seconds is fluent; 25+ is excellent.</p>
               <div className="mt-3"><Segmented value={orient} onChange={setOrient} options={[{ value: 'white', label: 'As White' }, { value: 'black', label: 'As Black' }]} /></div>
-              <button className="btn btn-primary mt-3 w-full" onClick={() => setRun({ start: Date.now(), target: pickOne(ALL_SQUARES, r), score: 0, miss: 0 })}>Start (30s)</button></div>}
-        </Card>
+              <button className="btn btn-primary mt-3 w-full" onClick={() => setRun({ start: Date.now(), target: pickOne(ALL_SQUARES, r), score: 0, miss: 0 })}>Start</button></div>}
+        </div>
       </>} />
   );
 }
@@ -85,12 +84,12 @@ function Memory({ theme, rec }: { theme: string; rec: Rec }) {
   return (
     <DrillLayout board={<MiniBoard fen={drill.fen} theme={theme} hidePieces={phase === 'ask'} onSquare={phase === 'ask' && q?.kind === 'where' && !picked ? (s) => { setPicked(s); answer(correctSquares.includes(s)); } : undefined}
       overlay={phase === 'ask' && q?.kind === 'what' ? { [q.square!]: 'rgba(108,150,230,.55)' } : picked && q?.kind === 'where' ? Object.fromEntries([...correctSquares.map((s) => [s, 'rgba(79,179,154,.6)']), ...(correctSquares.includes(picked as Square) ? [] : [[picked, 'rgba(224,90,79,.6)']])]) : {}} />}
-      side={<Card>
+      side={<div>
         <div className="label">Level {level}</div>
-        {phase === 'look' && <p className="mt-1 text-sm">Memorise the position… <b className="tabular-nums">{Math.ceil(left / 1000)}s</b></p>}
+        {phase === 'look' && <p className="mt-1 text-sm">Memorise the position. <b className="tabular-nums">{Math.ceil(left / 1000)}s</b></p>}
         {phase === 'ask' && q && <><p className="mt-1 font-semibold">{q.text}</p>{q.kind === 'what' && <div className="mt-2"><Choice options={q.choices} answer={q.answer} picked={picked} onPick={(o) => { setPicked(o); answer(o === q.answer); }} /></div>}</>}
         {phase === 'done' && <><p className="mt-1 text-sm">{right}/{drill.questions.length} correct.</p><button className="btn btn-primary mt-3 w-full" onClick={() => setSeed(Date.now())}>Next position</button></>}
-      </Card>} />
+      </div>} />
   );
 }
 
@@ -106,11 +105,11 @@ function Scan({ theme, rec }: { theme: string; rec: Rec }) {
   const ok = done && sel.length === drill.answer.length && sel.every((s) => drill.answer.includes(s));
   return (
     <DrillLayout board={<MiniBoard fen={drill.fen} theme={theme} overlay={overlay} onSquare={done ? undefined : (s) => setSel(sel.includes(s) ? sel.filter((x) => x !== s) : [...sel, s])} />}
-      side={<Card>
+      side={<div>
         <p className="text-sm">Tap every loose piece, then check. <span className="text-ink-400">({sel.length} selected)</span></p>
         {done ? <><p className={`mt-2 text-sm font-semibold ${ok ? 'text-good' : 'text-mistake'}`}>{ok ? 'All of them!' : `There ${drill.answer.length === 1 ? 'was' : 'were'} ${drill.answer.length}: yellow = missed, red = not loose.`}</p><button className="btn btn-primary mt-3 w-full" onClick={() => setSeed(Date.now())}>Next</button></>
           : <button className="btn btn-primary mt-3 w-full" onClick={() => { setDone(true); const good = sel.length === drill.answer.length && sel.every((s) => drill.answer.includes(s)); void rec(good, drill.rating); }}>Check</button>}
-      </Card>} />
+      </div>} />
   );
 }
 
@@ -124,12 +123,12 @@ function Checks({ theme, rec }: { theme: string; rec: Rec }) {
   const n = drill.answer.length;
   return (
     <DrillLayout board={<Board fen={drill.fen} orientation={drill.fen.split(' ')[1] === 'w' ? 'white' : 'black'} movable="none" theme={theme} arrows={picked !== null ? drill.answer.map((u) => ({ from: u.slice(0, 2), to: u.slice(2, 4), color: 'yellow' as const })) : []} />}
-      side={<Card>
+      side={<div>
         <Segmented value={kind} onChange={(k) => { setKind(k); setSeed(Date.now()); }} options={[{ value: 'checks', label: 'Checks' }, { value: 'captures', label: 'Captures' }]} />
         <p className="mt-3 text-sm font-semibold">How many {kind} does {drill.fen.split(' ')[1] === 'w' ? 'White' : 'Black'} have?</p>
-        <div className="mt-2 grid grid-cols-4 gap-2">{[1, 2, 3, 4, 5, 6, 7, 8].map((k) => <button key={k} disabled={picked !== null} onClick={() => { setPicked(k); void rec(k === n, drill.rating); }} className={`btn ${picked !== null && k === n ? '!border-good !bg-good/15' : picked === k ? '!border-blunder !bg-blunder/15' : ''}`}>{k}</button>)}</div>
-        {picked !== null && <><p className="mt-3 text-sm">{n}: <span className="font-mono">{drill.sans.join(', ')}</span></p><button className="btn btn-primary mt-3 w-full" onClick={() => setSeed(Date.now())}>Next</button></>}
-      </Card>} />
+        <div className="mt-2 grid grid-cols-4 gap-2">{[1, 2, 3, 4, 5, 6, 7, 8].map((k) => <button key={k} disabled={picked !== null} onClick={() => { setPicked(k); void rec(k === n, drill.rating); }} className={`btn ${picked !== null && k === n ? '!bg-[#5d9948] !text-white !opacity-100' : picked === k ? '!bg-[#c33a32] !text-white !opacity-100' : ''}`}>{k}</button>)}</div>
+        {picked !== null && <><p className="mt-3 text-sm">{n}: <span className="font-extrabold">{drill.sans.join(', ')}</span></p><button className="btn btn-primary mt-3 w-full" onClick={() => setSeed(Date.now())}>Next</button></>}
+      </div>} />
   );
 }
 
@@ -153,11 +152,11 @@ function Knight({ theme, rec }: { theme: string; rec: Rec }) {
       if (s === drill.to) { const ok = np.length === drill.moves; setResult(ok); void rec(ok, drill.rating); }
       else if (np.length >= drill.moves + 2) { setResult(false); void rec(false, drill.rating); }
     }} />}
-      side={<Card>
+      side={<div>
         <p className="text-sm">Knight from <b>{drill.from}</b> to <b>{drill.to}</b>. Shortest route: <b>{drill.moves}</b> moves. Avoid red squares.</p>
         {result !== null ? <><p className={`mt-2 text-sm font-semibold ${result ? 'text-good' : 'text-mistake'}`}>{result ? 'Perfect route!' : `Took ${path.length}; the shortest is ${drill.moves}.`}</p><button className="btn btn-primary mt-3 w-full" onClick={() => setSeed(Date.now())}>Next</button></>
           : <button className="btn btn-ghost btn-sm mt-2" onClick={() => setPath(path.slice(0, -1))} disabled={!path.length}>Undo</button>}
-      </Card>} />
+      </div>} />
   );
 }
 export { CoachSays };

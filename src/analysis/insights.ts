@@ -52,8 +52,8 @@ export function calcHorizon(games: GameRecord[], attempts: Attempt[] = []): Hori
   const rate = (s: { chances: number; completed: number }) => (s.chances ? Math.round((s.completed / s.chances) * 100) : null);
   const parts = stats.filter((s) => s.chances).map((s) => `${s.depth}-move: ${rate(s)}% of ${s.chances}`);
   const text = !parts.length ? 'Not enough forcing combinations in your games yet.'
-    : horizon === null ? `You often miss the first move of a combination. ${parts.join(' · ')}.`
-    : `You reliably see combinations ${horizon} move${horizon === 1 ? '' : 's'} deep (${horizon * 2 - 1} half-moves). Train just beyond that: ${horizon + 1}-move lines. ${parts.join(' · ')}.`;
+    : horizon === null ? `You often miss the first move of a combination. ${parts.join(', ')}.`
+    : `You reliably see combinations ${horizon} move${horizon === 1 ? '' : 's'} deep (${horizon * 2 - 1} half-moves). Train just beyond that: ${horizon + 1}-move lines. ${parts.join(', ')}.`;
   return { byDepth: stats, horizon, text };
 }
 

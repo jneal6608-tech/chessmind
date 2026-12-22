@@ -106,9 +106,9 @@ function ImportModal({ open, onClose }: { open: boolean; onClose: () => void }) 
         <Segmented value={tab} onChange={(v) => { setTab(v); setMsg(''); }} options={[{ value: 'chesscom', label: 'Chess.com' }, { value: 'lichess', label: 'Lichess' }, { value: 'pgn', label: 'PGN' }]} />
         {tab === 'pgn' ? (
           <>
-            <textarea className="input h-40 font-mono text-xs" placeholder="Paste one or more games in PGN format…" value={text} onChange={(e) => setText(e.target.value)} />
+            <textarea className="input h-40 text-xs" placeholder="Paste one or more games in PGN format" value={text} onChange={(e) => setText(e.target.value)} />
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="btn btn-sm cursor-pointer">Choose file…<input type="file" accept=".pgn,.txt" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()); }} /></label>
+              <label className="btn btn-sm cursor-pointer">Choose file<input type="file" accept=".pgn,.txt" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()); }} /></label>
               <div className="flex items-center gap-2 text-xs text-ink-300">If your name isn't in the headers, I played
                 <select className="input !w-auto !py-1" value={color} onChange={(e) => setColor(e.target.value as 'w' | 'b')}><option value="w">White</option><option value="b">Black</option></select></div>
             </div>

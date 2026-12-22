@@ -53,7 +53,7 @@ async function get(url: string): Promise<Explorer> {
     if (cached) { mem.set(url, cached); return cached; }
     throw new ExplorerError('Offline: opening statistics need an internet connection (lines you opened before still work).', 'offline');
   }
-  if (r.status === 401 || r.status === 403) throw new ExplorerError('Lichess asks for a free personal token for its opening database. Add one in Settings → Opening database (lichess.org/account/oauth/token, no permissions needed).', 'token');
+  if (r.status === 401 || r.status === 403) throw new ExplorerError('Lichess asks for a free personal token for its opening database. Add one in Settings, under Coach and engine (lichess.org/account/oauth/token, no permissions needed).', 'token');
   if (!r.ok) throw new ExplorerError(`The opening database returned ${r.status}. Try again in a minute.`, 'other');
   const e = parse((await r.json()) as Record<string, unknown>);
   mem.set(url, e);
@@ -80,7 +80,7 @@ export async function fetchMasterPgn(id: string): Promise<string> {
   let r;
   try { r = await fetchImpl(`${BASE}/master/pgn/${encodeURIComponent(id)}`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined); }
   catch { throw new ExplorerError('Offline: master games need an internet connection.', 'offline'); }
-  if (r.status === 401 || r.status === 403) throw new ExplorerError('Lichess asks for a free personal token: add one in Settings → Opening database.', 'token');
+  if (r.status === 401 || r.status === 403) throw new ExplorerError('Lichess asks for a free personal token: add one in Settings, under Coach and engine: Opening database.', 'token');
   if (!r.ok) throw new ExplorerError(`Could not load the game (${r.status}).`, 'other');
   const pgn = await r.text();
   await kv.set(key, pgn);

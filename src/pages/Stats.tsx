@@ -3,7 +3,7 @@
 // weakness trends, consistency, and the weekly report.
 import { useMemo, useState } from 'react';
 import { LineChart, Line, BarChart, Bar as RBar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Area, ComposedChart } from 'recharts';
-import { Page, Card, Empty, Spinner, Stat, Bar, fmtDate, resultFor } from '../ui/common';
+import { Card, Empty, Stat, Bar, fmtDate, resultFor } from '../ui/common';
 import { useAppData, type AppData } from '../services/data';
 import { ratings as RATINGS } from '../store/db';
 import { weeklyReport } from '../analysis/weekly';
@@ -14,22 +14,16 @@ import { themeRatings, overallTrainingRating } from '../training/srs';
 import { uid } from '../chess/util';
 import { openingPerformance } from '../analysis/openingResults';
 
-// Validated (dataviz skill script) on the #16181d surface: all checks pass.
+// Validated (dataviz skill script) for series that must stay apart; each has at least 3.9:1 contrast on the card colour #262421.
 export const SERIES = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181'];
-const AXIS = { stroke: '#6b7385', fontSize: 11, tickLine: false, axisLine: false } as const;
-const GRID = <CartesianGrid stroke="#252932" vertical={false} />;
-const TT = { contentStyle: { background: '#16181d', border: '1px solid #333845', borderRadius: 8, fontSize: 12, color: '#e7e4dc' }, cursor: { stroke: '#4a5060' } };
+const AXIS = { stroke: '#9b9893', fontSize: 11, tickLine: false, axisLine: false } as const;
+const GRID = <CartesianGrid stroke="#3a3835" vertical={false} />;
+const TT = { contentStyle: { background: '#1f1d1a', border: '1px solid #4b4847', borderRadius: 8, fontSize: 12, color: '#f1f0ee' }, cursor: { stroke: '#4b4847' } };
 
 /** One line per site and time class: synced Chess.com rapid and blitz ratings must not share a line. */
 const lineOf = (r: { platform: string; timeControl: string }) => (r.platform === 'Chess.com' && /^(rapid|blitz|bullet|daily)$/.test(r.timeControl) ? `Chess.com ${r.timeControl}` : r.platform);
 
-export function StatsPage() {
-  const [data] = useAppData();
-  if (!data) return <Page title="Statistics"><Spinner /></Page>;
-  return <Stats data={data} />;
-}
-
-function Stats({ data }: { data: AppData }) {
+export function Stats({ data }: { data: AppData }) {
   const an = data.games.filter((g) => g.analysis).sort((a, b) => a.date - b.date);
   const week = useMemo(() => weeklyReport(data.games, data.attempts, data.profile), [data]);
   const series = an.map((g, i) => {
@@ -71,12 +65,13 @@ function Stats({ data }: { data: AppData }) {
   const perf = openingPerformance(data);
 
   return (
-    <Page title="Statistics" subtitle="Measured progress only. Accuracy and estimated strength are ChessMind's own measures; they are kept separate from your real ratings on other sites.">
+    <>
+      <p className="mb-4 text-sm text-ink-300">Accuracy and estimated strength are ChessMind's own measures. They are kept apart from your real ratings on other sites.</p>
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-5">
-        <Card><Stat label="Estimated strength" value={data.strength.rating} sub={data.strength.games ? `${data.strength.provisional ? 'provisional · ' : ''}±${data.strength.deviation}, ${data.strength.games} games` : 'play rated games'} /></Card>
-        <Card><Stat label="Latest real rating" value={ext.length ? ext[ext.length - 1].rating : '—'} sub={ext.length ? `${ext[ext.length - 1].platform} ${ext[ext.length - 1].timeControl}` : 'add below'} /></Card>
-        <Card><Stat label="Results" value={total ? `${Math.round(((wdl.win + wdl.draw / 2) / total) * 100)}%` : '—'} sub={`${wdl.win}W ${wdl.draw}D ${wdl.loss}L`} /></Card>
-        <Card><Stat label="Training rating" value={data.attempts.length ? overallTrainingRating(data.attempts, data.strength.rating) : '—'} sub={`${data.attempts.length} exercises`} /></Card>
+        <Card><Stat label="Estimated strength" value={data.strength.rating} sub={data.strength.games ? `${data.strength.provisional ? 'provisional, ' : ''}±${data.strength.deviation}, ${data.strength.games} games` : 'play rated games'} /></Card>
+        <Card><Stat label="Latest real rating" value={ext.length ? ext[ext.length - 1].rating : '–'} sub={ext.length ? `${ext[ext.length - 1].platform} ${ext[ext.length - 1].timeControl}` : 'add below'} /></Card>
+        <Card><Stat label="Results" value={total ? `${Math.round(((wdl.win + wdl.draw / 2) / total) * 100)}%` : '–'} sub={`${wdl.win} won, ${wdl.draw} drawn, ${wdl.loss} lost`} /></Card>
+        <Card><Stat label="Training rating" value={data.attempts.length ? overallTrainingRating(data.attempts, data.strength.rating) : '–'} sub={`${data.attempts.length} exercises`} /></Card>
         <Card><Stat label="Active days (28)" value={activeDays} sub="days with games or training" /></Card>
       </div>
 
@@ -94,28 +89,28 @@ function Stats({ data }: { data: AppData }) {
           ) : <Empty>Play games against ChessMind opponents (or import rated games) to see your estimate develop.</Empty>}
           <RatingForm />
         </Card>
-        <Card title="Accuracy per game" right={<span className="text-xs text-ink-400">line: 5-game average</span>}>
+        <Card title="Accuracy per game" right={<span className="text-xs text-ink-300">line: 5-game average</span>}>
           {series.length ? <div className="h-56"><ResponsiveContainer><ComposedChart data={rolling} margin={{ left: -20, right: 8, top: 8 }}>
             {GRID}<XAxis dataKey="i" {...AXIS} /><YAxis {...AXIS} domain={[0, 100]} />
             <Tooltip {...TT} labelFormatter={(l) => `Game ${l}`} />
             <Area type="monotone" dataKey="acc" name="Accuracy" stroke="none" fill={SERIES[0]} fillOpacity={0.15} />
             <Line type="monotone" dataKey="accAvg" name="5-game average" stroke={SERIES[0]} strokeWidth={2} dot={false} />
-          </ComposedChart></ResponsiveContainer></div> : <Empty>No analysed games yet.</Empty>}
+          </ComposedChart></ResponsiveContainer></div> : <Empty>No reviewed games yet.</Empty>}
         </Card>
         <Card title="Blunders and mistakes per game">
           {series.length ? <div className="h-56"><ResponsiveContainer><BarChart data={series} margin={{ left: -20, right: 8, top: 8 }} barGap={2}>
             {GRID}<XAxis dataKey="i" {...AXIS} /><YAxis {...AXIS} allowDecimals={false} />
-            <Tooltip {...TT} cursor={{ fill: '#252932' }} labelFormatter={(l) => `Game ${l}`} /><Legend wrapperStyle={{ fontSize: 12 }} />
+            <Tooltip {...TT} cursor={{ fill: '#3a3835' }} labelFormatter={(l) => `Game ${l}`} /><Legend wrapperStyle={{ fontSize: 12 }} />
             <RBar dataKey="blunders" name="Blunders" fill={SERIES[1]} radius={[4, 4, 0, 0]} maxBarSize={14} />
             <RBar dataKey="mistakes" name="Mistakes" fill={SERIES[3]} radius={[4, 4, 0, 0]} maxBarSize={14} />
-          </BarChart></ResponsiveContainer></div> : <Empty>No analysed games yet.</Empty>}
+          </BarChart></ResponsiveContainer></div> : <Empty>No reviewed games yet.</Empty>}
         </Card>
-        <Card title="Weakness trends" right={<span className="text-xs text-ink-400">weighted cost per game, 5-game window</span>}>
+        <Card title="Weakness trends" right={<span className="text-xs text-ink-300">weighted cost per game, 5-game window</span>}>
           {wTrend.length > 1 && topW.length ? <div className="h-56"><ResponsiveContainer><LineChart data={wTrend} margin={{ left: -20, right: 8, top: 8 }}>
             {GRID}<XAxis dataKey="i" {...AXIS} /><YAxis {...AXIS} />
             <Tooltip {...TT} labelFormatter={(l) => `Game ${l}`} /><Legend wrapperStyle={{ fontSize: 12 }} />
             {topW.map((w, i) => <Line key={w.key} type="monotone" dataKey={w.label} stroke={SERIES[i]} strokeWidth={2} dot={false} />)}
-          </LineChart></ResponsiveContainer></div> : <Empty>Needs at least two analysed games.</Empty>}
+          </LineChart></ResponsiveContainer></div> : <Empty>Needs at least two reviewed games.</Empty>}
         </Card>
       </div>
 
@@ -127,22 +122,22 @@ function Stats({ data }: { data: AppData }) {
               <tbody>{data.profile.stats.map((s) => (
                 <tr key={s.key} className="border-t border-ink-700">
                   <td className="py-2 font-medium">{s.label}</td><td><span className="chip">{STATUS_LABEL[s.status]}</span></td>
-                  <td className="tabular-nums">{s.incidents} <span className="text-ink-500">/ {s.gamesAffected}g</span></td><td className="tabular-nums">{s.inLosses}</td>
+                  <td className="tabular-nums">{s.incidents} <span className="text-ink-300">/ {s.gamesAffected}g</span></td><td className="tabular-nums">{s.inLosses}</td>
                   <td className="tabular-nums">{Math.round(s.confidence * 100)}%</td>
-                  <td className="tabular-nums">{s.training ? `${Math.round(s.training.success * 100)}% of ${s.training.attempts}` : '—'}</td>
+                  <td className="tabular-nums">{s.training ? `${Math.round(s.training.success * 100)}% of ${s.training.attempts}` : '–'}</td>
                   <td><Bar value={s.priority} max={data.profile.stats[0].priority || 1} /></td>
                 </tr>))}</tbody>
             </table></div>
           ) : <Empty>No weaknesses detected yet.</Empty>}
-          <p className="mt-3 text-xs text-ink-500">Recurring: seen in several games. Developing: more frequent lately. Improving: much less frequent lately or trained successfully. One-time: seen once; not a pattern yet. Confidence is how sure the classifier was about the cause.</p>
+          <p className="mt-3 text-xs text-ink-300">Recurring: seen in several games. Developing: more frequent lately. Improving: much less frequent lately or trained successfully. One-time: seen once; not a pattern yet. Confidence is how sure the classifier was about the cause.</p>
         </Card>
         <Card title="Results by opponent">
           {byLevel.length ? <div className="space-y-2">{byLevel.map((l) => (
-            <div key={l.name}><div className="flex justify-between text-sm"><span>{l.name} <span className="text-ink-500 text-xs">~{l.elo}</span></span><span className="tabular-nums text-ink-300">{l.win}W {l.draw}D {l.loss}L</span></div>
+            <div key={l.name}><div className="flex justify-between text-sm"><span>{l.name} <span className="text-ink-300 text-xs">~{l.elo}</span></span><span className="tabular-nums text-ink-300">{l.win}W {l.draw}D {l.loss}L</span></div>
               <div className="mt-1 flex h-2 overflow-hidden rounded-full gap-[2px]">
-                {l.win > 0 && <div style={{ flex: l.win, background: SERIES[2] }} />}{l.draw > 0 && <div style={{ flex: l.draw, background: '#6b7385' }} />}{l.loss > 0 && <div style={{ flex: l.loss, background: SERIES[1] }} />}
+                {l.win > 0 && <div style={{ flex: l.win, background: SERIES[2] }} />}{l.draw > 0 && <div style={{ flex: l.draw, background: '#9b9893' }} />}{l.loss > 0 && <div style={{ flex: l.loss, background: SERIES[1] }} />}
               </div></div>))}
-            <div className="flex gap-3 pt-1 text-[11px] text-ink-400"><span><i className="inline-block h-2 w-2 rounded-full mr-1" style={{ background: SERIES[2] }} />win</span><span><i className="inline-block h-2 w-2 rounded-full mr-1 bg-ink-400" />draw</span><span><i className="inline-block h-2 w-2 rounded-full mr-1" style={{ background: SERIES[1] }} />loss</span></div>
+            <div className="flex gap-3 pt-1 text-xs text-ink-300"><span><i className="inline-block h-2 w-2 rounded-full mr-1" style={{ background: SERIES[2] }} />win</span><span><i className="inline-block h-2 w-2 rounded-full mr-1 bg-ink-400" />draw</span><span><i className="inline-block h-2 w-2 rounded-full mr-1" style={{ background: SERIES[1] }} />loss</span></div>
           </div> : <Empty>No games against ChessMind opponents yet.</Empty>}
         </Card>
       </div>
@@ -151,41 +146,41 @@ function Stats({ data }: { data: AppData }) {
         <Card title="Exercise success by theme" className="lg:col-span-2">
           {byTheme.length ? <div className="h-64"><ResponsiveContainer><BarChart data={byTheme.slice(0, 12)} layout="vertical" margin={{ left: 30, right: 16 }}>
             <XAxis type="number" domain={[0, 100]} {...AXIS} unit="%" /><YAxis type="category" dataKey="label" {...AXIS} width={110} />
-            <Tooltip {...TT} cursor={{ fill: '#252932' }} formatter={(v, _n, p) => [`${v}% (${(p.payload as { n: number }).n} tries, level ${(p.payload as { rating?: number }).rating ?? '—'})`, 'Success']} />
+            <Tooltip {...TT} cursor={{ fill: '#3a3835' }} formatter={(v, _n, p) => [`${v}% (${(p.payload as { n: number }).n} tries, level ${(p.payload as { rating?: number }).rating ?? '–'})`, 'Success']} />
             <RBar dataKey="rate" fill={SERIES[0]} radius={[0, 4, 4, 0]} maxBarSize={14} />
           </BarChart></ResponsiveContainer></div> : <Empty>No exercises done yet.</Empty>}
         </Card>
         <Card title="Endgames">
           <div className="grid grid-cols-2 gap-3">
-            <Stat label="Play-outs" value={egAttempts.length ? `${Math.round((egAttempts.filter((a) => a.success).length / egAttempts.length) * 100)}%` : '—'} sub={`${egAttempts.length} attempts`} />
-            <Stat label="Endgame accuracy" value={series.filter((s) => s.eg !== null).length ? `${Math.round(series.filter((s) => s.eg !== null).reduce((a, s) => a + (s.eg ?? 0), 0) / series.filter((s) => s.eg !== null).length)}%` : '—'} sub="in your games" />
+            <Stat label="Play-outs" value={egAttempts.length ? `${Math.round((egAttempts.filter((a) => a.success).length / egAttempts.length) * 100)}%` : '–'} sub={`${egAttempts.length} attempts`} />
+            <Stat label="Endgame accuracy" value={series.filter((s) => s.eg !== null).length ? `${Math.round(series.filter((s) => s.eg !== null).reduce((a, s) => a + (s.eg ?? 0), 0) / series.filter((s) => s.eg !== null).length)}%` : '–'} sub="in your games" />
           </div>
           <div className="mt-4 label mb-2">Openings (most played)</div>
-          {perf.slice(0, 4).map((r) => <div key={r.family + r.color} className="flex justify-between text-sm py-0.5"><span className="truncate">{r.family} <span className="text-ink-500 text-xs">{r.color === 'w' ? 'W' : 'B'}</span></span><span className="tabular-nums text-ink-300">{(((r.w + r.d / 2) / r.games) * 100).toFixed(0)}% of {r.games}</span></div>)}
-          {!perf.length && <p className="text-sm text-ink-400">No games yet.</p>}
+          {perf.slice(0, 4).map((r) => <div key={r.family + r.color} className="flex justify-between text-sm py-0.5"><span className="truncate">{r.family} <span className="text-ink-300 text-xs">{r.color === 'w' ? 'W' : 'B'}</span></span><span className="tabular-nums text-ink-300">{(((r.w + r.d / 2) / r.games) * 100).toFixed(0)}% of {r.games}</span></div>)}
+          {!perf.length && <p className="text-sm text-ink-300">No games yet.</p>}
         </Card>
       </div>
 
       <Card title="Training consistency (last 8 weeks)" className="mt-5">
         <div className="h-32"><ResponsiveContainer><BarChart data={days} margin={{ left: -24, right: 4 }}>
           <XAxis dataKey="d" {...AXIS} interval={6} /><YAxis {...AXIS} allowDecimals={false} />
-          <Tooltip {...TT} cursor={{ fill: '#252932' }} formatter={(v) => [v, 'games + exercises']} />
+          <Tooltip {...TT} cursor={{ fill: '#3a3835' }} formatter={(v) => [v, 'games + exercises']} />
           <RBar dataKey="n" fill={SERIES[2]} radius={[3, 3, 0, 0]} />
         </BarChart></ResponsiveContainer></div>
       </Card>
-    </Page>
+    </>
   );
 }
 
 function WeeklyCard({ week }: { week: ReturnType<typeof weeklyReport> }) {
   const List = ({ title, items, tone }: { title: string; items: string[]; tone: string }) => (
-    <div><div className={`label mb-1 ${tone}`}>{title}</div>{items.length ? <ul className="space-y-1 text-sm text-ink-200">{items.map((x) => <li key={x}>• {x}</li>)}</ul> : <p className="text-sm text-ink-500">Nothing notable.</p>}</div>
+    <div><div className={`label mb-1 ${tone}`}>{title}</div>{items.length ? <ul className="space-y-1 text-sm text-ink-200">{items.map((x) => <li key={x} className="flex gap-2"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-ink-400" /><span className="flex-1">{x}</span></li>)}</ul> : <p className="text-sm text-ink-300">Nothing notable.</p>}</div>
   );
   return (
-    <Card className="mt-5 card-hi" title={`Weekly report · ${fmtDate(week.from)} – ${fmtDate(week.to)}`} right={<span className="text-xs text-ink-400">{week.games} games, {week.attempts} exercises this week · compared with the 4 weeks before ({week.baselineGames} games, {week.baselineAttempts} exercises)</span>}>
+    <Card className="mt-5 " title={`This week, ${fmtDate(week.from)} – ${fmtDate(week.to)}`} right={<span className="text-xs text-ink-300">{week.games} games, {week.attempts} exercises this week, compared with the 4 weeks before ({week.baselineGames} games, {week.baselineAttempts} exercises)</span>}>
       {!week.enoughData && <p className="mb-3 text-sm text-ink-300">Not enough data for a week-over-week comparison yet: it needs activity both this week and in the four weeks before. Numbers below are what was measured.</p>}
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4 mb-4">
-        {week.metrics.map((m) => <div key={m.label} className="rounded-lg bg-ink-900 p-3"><div className="label">{m.label}</div><div className="text-lg font-semibold tabular-nums">{m.now === null ? '—' : m.fmt(m.now)}</div><div className="text-xs text-ink-500">before: {m.before === null ? '—' : m.fmt(m.before)}</div></div>)}
+        {week.metrics.map((m) => <div key={m.label} className="rounded-lg bg-ink-900 p-3"><div className="label">{m.label}</div><div className="text-lg font-semibold tabular-nums">{m.now === null ? '–' : m.fmt(m.now)}</div><div className="text-xs text-ink-300">before: {m.before === null ? '–' : m.fmt(m.before)}</div></div>)}
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
         <List title="Improved" items={week.improved} tone="!text-good" />
@@ -193,7 +188,7 @@ function WeeklyCard({ week }: { week: ReturnType<typeof weeklyReport> }) {
         <List title="Mistakes that decreased" items={week.decreased} tone="!text-good" />
         <List title="Mistakes that increased" items={week.increased} tone="!text-mistake" />
       </div>
-      <div className="mt-4 rounded-xl bg-ink-900/70 p-4"><List title="Priorities next week" items={week.priorities} tone="!text-brass-300" /></div>
+      <div className="mt-4 rounded-lg bg-ink-900 p-4"><List title="Priorities next week" items={week.priorities} tone="!text-brass-300" /></div>
     </Card>
   );
 }
@@ -212,7 +207,7 @@ function RatingForm() {
         <input className="input !w-24" inputMode="numeric" placeholder="1250" value={rating} onChange={(e) => setRating(e.target.value.replace(/\D/g, ''))} />
         <button className="btn btn-sm">Add</button>
       </form>
-      {data && data.ratings.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{data.ratings.slice(-6).map((r) => <span key={r.id} className="chip">{r.platform} {r.rating} · {fmtDate(r.date)} <button onClick={() => RATINGS.del(r.id)} aria-label="Remove">✕</button></span>)}</div>}
+      {data && data.ratings.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{data.ratings.slice(-6).map((r) => <span key={r.id} className="chip">{r.platform} {r.rating}, {fmtDate(r.date)} <button onClick={() => RATINGS.del(r.id)} aria-label="Remove">✕</button></span>)}</div>}
     </div>
   );
 }

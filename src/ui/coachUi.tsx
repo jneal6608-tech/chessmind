@@ -6,7 +6,7 @@ import type { SkillRating } from '../analysis/skills';
 import { go } from '../services/router';
 import { MiniBoard } from './MiniBoard';
 import { Explained } from './Explained';
-import { Icon, isIcon, type IconName } from './Icon';
+import { Icon, type IconName } from './Icon';
 
 export function RatingPill({ value, anchor, small }: { value: number | null; anchor: number; small?: boolean }) {
   if (value === null) return <span className="text-ink-400 tabular-nums">–</span>;
@@ -75,10 +75,10 @@ export function SpeakButton({ text }: { text: string }) {
   if (typeof speechSynthesis === 'undefined') return null;
   return <button type="button" className="btn btn-ghost btn-sm !px-2" title="Read aloud" aria-label="Read aloud" onClick={() => speak(text)}><Icon name="speaker" size={20} /></button>;
 }
-export function Tile({ title, sub, value, onClick, icon, accent }: { title: string; sub: string; value?: ReactNode; onClick: () => void; icon?: string; accent?: boolean }) {
+export function Tile({ title, sub, value, onClick, icon, accent }: { title: string; sub: string; value?: ReactNode; onClick: () => void; icon?: IconName; accent?: boolean }) {
   return (
     <button onClick={onClick} className={`card p-3.5 text-left flex items-center gap-3 ${accent ? '!bg-ink-800 hover:!bg-ink-700' : ''}`}>
-      {isIcon(icon) ? <Icon name={icon} size={36} /> : icon ? <span className="text-2xl leading-none">{icon}</span> : null}
+      {icon && <Icon name={icon} size={36} />}
       <span className="min-w-0 flex-1"><span className="block font-extrabold leading-tight text-ink-100">{title}</span><span className="mt-0.5 block text-xs text-ink-300 leading-snug">{sub}</span></span>
       {value !== undefined && value !== '' && <span className="text-sm font-extrabold tabular-nums text-ink-200">{value}</span>}
     </button>

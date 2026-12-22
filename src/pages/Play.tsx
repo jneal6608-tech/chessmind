@@ -4,7 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Color } from 'chess.js';
 import { Board } from '../ui/Board';
 import { MoveList } from '../ui/MoveList';
-import { Page, Card, Segmented, Modal, Spinner, Stat } from '../ui/common';
+import { Page, Panel, BoardLayout, PlayerBar, Modal, Spinner } from '../ui/common';
+import { Stepper } from '../ui/Stepper';
+import { Icon, type IconName } from '../ui/Icon';
+import { BotFace } from '../ui/BotFace';
+import { ClassMark } from '../ui/ClassMark';
+import { CoachSays, CoachAvatar, type Mood } from '../ui/Coach';
+import { SetupScreen, TCS, DEFAULT_SETUP, type Setup } from './play/Setup';
 import { LEVELS, PERSONALITIES, chooseMove, levelById, recommendLevel } from '../engine/opponent';
 import { playEngine } from '../engine/browser';
 import { EngineCancelled } from '../engine/uci';
@@ -12,7 +18,7 @@ import { games, kv } from '../store/db';
 import { useAppData } from '../services/data';
 import { analyzeSoon, setAnalysisPaused } from '../services/analysisQueue';
 import { playSound } from '../services/sound';
-import { tryMove, uid, START_FEN, opp } from '../chess/util';
+import { tryMove, uid, opp } from '../chess/util';
 import { identifyOpening } from '../openings/identify';
 import { scoreFor } from '../analysis/strength';
 import { go } from '../services/router';
@@ -22,7 +28,6 @@ import { analyzeCandidates, compareMoves, type Comparison } from '../coach/compa
 import { coachEngine } from '../engine/browser';
 import { WhyBetter } from '../ui/WhyBetter';
 import { Explained } from '../ui/Explained';
-import { MiniBoard } from '../ui/MiniBoard';
 import type { GameRecord, MoveClass } from '../analysis/types';
 import { useCoach } from '../services/coach';
 import { scoreOf, winPct } from '../engine/uci';
@@ -41,7 +46,6 @@ function movesLine(csv: string, name?: string, color?: string): BookLine | undef
 }
 function levelForElo(elo: number) { return LEVELS.reduce((a, b) => (Math.abs(b.elo - elo) < Math.abs(a.elo - elo) ? b : a)); }
 
-interface Setup { levelId: string; personality: string; color: 'w' | 'b' | 'random'; tc: string; takebacks: boolean; masterMs: number; coach?: boolean; blind?: 0 | 1 | 2 | 3 }
 interface Live {
   id: string;
   setup: Setup;
@@ -62,14 +66,6 @@ interface Live {
   book?: { lineId: string; name: string; uci: string[]; notes: Record<number, string>; deviated?: { ply: number; book: string; played: string } };
 }
 
-const TCS: { id: string; label: string; base: number; inc: number }[] = [
-  { id: 'none', label: 'No clock', base: 0, inc: 0 },
-  { id: '10+0', label: '10 min', base: 600000, inc: 0 },
-  { id: '15+10', label: '15 | 10', base: 900000, inc: 10000 },
-  { id: '30+0', label: '30 min', base: 1800000, inc: 0 },
-];
-const DEFAULT_SETUP: Setup = { levelId: 'l4', personality: 'balanced', color: 'random', tc: '15+10', takebacks: true, masterMs: 1500, coach: true, blind: 0 };
-
 function fenOf(moves: string[], start?: string) {
   const c = new Chess(start);
   for (const m of moves) tryMove(c, m);
@@ -88,6 +84,7 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
   const fromFen = route[0] === 'from' && route[1] ? route[1] : undefined;
   const fromElo = route[0] === 'from' && route[2] ? Number(route[2]) : undefined;
   const fromColor = route[0] === 'from' ? (route[3] as Color | undefined) ?? (fromFen ? (fromFen.split(' ')[1] as Color) : undefined) : undefined;
+  const autoStart = route[4] === 'start';
   const coachData = useCoach(data);
   const [why, setWhy] = useState<{ ply: number; c: Comparison } | null>(null);
   const [whyBusy, setWhyBusy] = useState(false);
@@ -136,6 +133,10 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
   const sans = useMemo(() => chess.history(), [chess]);
   const turn = chess.turn();
   const userTurn = !!live && !live.over && turn === live.userColor;
+
+  // Picked in the Nemesis tab: start straight away.
+  const started = useRef(false);
+  useEffect(() => { if (loaded && autoStart && bookLine && !started.current) { started.current = true; start(); } });
 
   // Clock tick
   useEffect(() => {
@@ -328,7 +329,7 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
       const s = r.lines[0]?.cp ?? (r.lines[0]?.mate ? 9999 * Math.sign(r.lines[0].mate) : 0);
       const engineView = turn === live.userColor ? -s : s;
       if (live.moves.length >= 40 && Math.abs(engineView) <= 30) finish(live, '1/2-1/2', 'Draw agreed');
-      else alert(engineView > 30 ? 'The engine declines: it thinks it is better.' : live.moves.length < 40 ? 'The engine declines: too early for a draw (before move 20).' : 'The engine declines.');
+      else setHintMsg(engineView > 30 ? 'No draw: I think I am better.' : live.moves.length < 40 ? 'Too early for a draw. Ask me again after move 20.' : 'No draw. Let us play on.');
     }).catch(() => undefined);
   }
 
@@ -340,210 +341,83 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
   const pers = PERSONALITIES.find((p) => p.id === (live?.setup ?? setup).personality)!;
   const top: Color = flipped ? 'w' : 'b';
   const bottom = opp(top);
-  const playerLabel = (c: Color) => (live ? (c === live.userColor ? (data?.settings.playerName || 'You') : `${level.name} · ${pers.name}`) : '');
 
-  const Clock = ({ c }: { c: Color }) => {
-    if (!live?.clock) return null;
-    const ms = remaining(c);
-    const active = !live.over && turn === c;
-    return <div className={`rounded-lg px-3 py-1 font-mono text-lg tabular-nums ${active ? (ms < 30000 ? 'bg-blunder/80 text-white' : 'bg-ink-100 text-ink-900') : 'bg-ink-800 text-ink-300'}`}>{fmtClock(ms)}</div>;
-  };
-  const PlayerRow = ({ c }: { c: Color }) => (
-    <div className="flex items-center justify-between gap-2 py-2">
-      <div className="flex items-center gap-2 min-w-0">
-        <span className={`h-3 w-3 rounded-full ring-1 ring-black/30 ${c === 'w' ? 'bg-ink-100' : 'bg-ink-950 ring-ink-500'}`} />
-        <span className="truncate text-sm font-semibold">{playerLabel(c)}</span>
-        {live && c !== live.userColor && thinking && <Spinner />}
-      </div>
-      <Clock c={c} />
-    </div>
+  if (!loaded || (!live && bookLine && autoStart && !started.current)) return <Page title="Play"><Spinner /></Page>;
+  if (!live) return (
+    <SetupScreen data={data} setup={setup} setSetup={setSetup} rec={rec} line={bookLine && { ...bookLine, fen: fenOf(bookLine.uci).fen() }}
+      from={fromFen ? { fen: decodeURIComponent(fromFen), elo: fromElo, color: fromColor } : undefined} holes={coachData?.holes ?? []} startTab={route[0] === 'nemesis' ? 'nemesis' : 'bots'} onStart={start} />
   );
 
-  if (!loaded) return <Page title="Play"><Spinner /></Page>;
-
-  if (!live) {
-    return (
-      <Page title={bookLine ? 'Play the line' : 'Play'} subtitle={bookLine ? 'The bot plays the opening line with you, then the game goes on as a real game. Afterwards the review shows where it went wrong.' : 'Play a serious game against a Stockfish-powered opponent. Every finished game is analysed and feeds your training plan.'}>
-        {fromFen && (
-          <Card className="mb-5 card-hi !border-brass-600/60">
-            <div className="font-semibold">⟲ Rewind &amp; replay</div>
-            <p className="mt-1 text-sm text-ink-300">The game restarts from the position where it went wrong in your game{fromElo ? `, against a bot near your opponent's rating (~${fromElo})` : ''}. Play the better move this time and win it.</p>
-            <div className="mt-3 w-40"><MiniBoard fen={decodeURIComponent(fromFen)} coords={false} orientation={fromColor === 'b' ? 'black' : 'white'} /></div>
-          </Card>
-        )}
-        {!fromFen && !bookLine && coachData && (coachData.holes.some((h) => h.kind === 'bad_score') || coachData.skills.lines.some((l) => l.samples >= 3)) && (
-          <Card className="mb-5" title="Nemesis bots" right={<span className="text-xs text-ink-400">the openings that beat you most</span>}>
-            <div className="flex flex-wrap gap-2">
-              {coachData.holes.filter((h) => h.kind === 'bad_score').slice(0, 4).map((h) => (
-                <button key={h.path.join()} className="btn btn-sm" onClick={() => go(`play/moves/${encodeURIComponent(h.uciPath.join(','))}/${encodeURIComponent(h.path.slice(-3).join(' '))}/${h.color}`)}>{h.color === 'w' ? '♔' : '♚'} {h.path.join(' ')} <span className="text-ink-400">({Math.round(h.games)} games)</span></button>
-              ))}
-            </div>
-            <p className="mt-2 text-xs text-ink-400">The bot steers into the exact line where you score worst, then plays on. Coach mode shows where you go wrong.</p>
-          </Card>
-        )}
-        {bookLine && (
-          <Card className="mb-5 card-hi">
-            <div className="font-semibold">{bookLine.name} <span className="text-ink-400 text-sm">as {bookLine.color === 'w' ? 'White' : 'Black'}</span></div>
-            <p className="mt-1 text-sm text-ink-300">The bot plays its side of the line ({bookLine.san.length} moves) exactly. Play your side from memory; if you leave the line, I'll show you where and why the book move is better. After the line, the bot plays on at the strength you choose.</p>
-            <p className="mt-1 font-mono text-xs text-ink-400">{bookLine.san.map((x, i) => `${i % 2 === 0 ? `${i / 2 + 1}.` : ''}${x}`).join(' ')}</p>
-          </Card>
-        )}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_1fr]">
-          <Card title="Opponent strength" right={rec && <button className="btn btn-sm" onClick={() => setSetup({ ...setup, levelId: rec.id })}>Use recommended: {rec.name}</button>}>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {LEVELS.map((l) => (
-                <button key={l.id} onClick={() => setSetup({ ...setup, levelId: l.id })}
-                  className={`rounded-xl border p-3 text-left transition-colors ${setup.levelId === l.id ? 'border-brass-500 bg-brass-500/10' : 'border-ink-700 hover:border-ink-500 bg-ink-900/40'}`}>
-                  <div className="flex items-baseline justify-between">
-                    <span className="font-semibold">{l.name}{rec?.id === l.id && <span className="ml-2 chip text-brass-300 border-brass-600">recommended</span>}</span>
-                    <span className="text-xs text-ink-400 tabular-nums">~{l.elo}</span>
-                  </div>
-                  <p className="mt-1 text-xs text-ink-300">{l.blurb}</p>
-                </button>
-              ))}
-            </div>
-            <p className="mt-3 text-xs text-ink-400">Ratings are approximate guides for choosing an opponent, not calibrated against human rating pools. The recommendation aims for a level you score about 50% against.</p>
-          </Card>
-          <div className="space-y-5">
-            <Card title="Playing style">
-              <div className="grid gap-2">
-                {PERSONALITIES.map((p) => (
-                  <button key={p.id} onClick={() => setSetup({ ...setup, personality: p.id })}
-                    className={`rounded-xl border px-3 py-2 text-left ${setup.personality === p.id ? 'border-brass-500 bg-brass-500/10' : 'border-ink-700 hover:border-ink-500'}`}>
-                    <div className="text-sm font-semibold">{p.name}</div>
-                    <div className="text-xs text-ink-300">{p.blurb}</div>
-                  </button>
-                ))}
-              </div>
-            </Card>
-            <Card title="Game">
-              <div className="space-y-4">
-                {!bookLine && <div><div className="label mb-2">Your colour</div>
-                  <Segmented value={setup.color} onChange={(v) => setSetup({ ...setup, color: v })} options={[{ value: 'w', label: 'White' }, { value: 'random', label: 'Random' }, { value: 'b', label: 'Black' }]} /></div>}
-                <div><div className="label mb-2">Time control</div>
-                  <Segmented value={setup.tc} onChange={(v) => setSetup({ ...setup, tc: v })} options={TCS.map((t) => ({ value: t.id, label: t.label }))} /></div>
-                {level.movetime && (
-                  <div><div className="label mb-2">Engine thinking time</div>
-                    <Segmented value={String(setup.masterMs)} onChange={(v) => setSetup({ ...setup, masterMs: Number(v) })} options={[500, 1500, 3000, 6000].map((ms) => ({ value: String(ms), label: `${ms / 1000}s` }))} /></div>
-                )}
-                <label className="flex items-center gap-2 text-sm text-ink-200">
-                  <input type="checkbox" checked={setup.takebacks} onChange={(e) => setSetup({ ...setup, takebacks: e.target.checked })} className="accent-brass-400" />
-                  Allow takebacks <span className="text-ink-400 text-xs">(takebacks reduce how much a win counts toward your estimate)</span>
-                </label>
-                <label className="flex items-center gap-2 text-sm text-ink-200">
-                  <input type="checkbox" checked={!!setup.coach} onChange={(e) => setSetup({ ...setup, coach: e.target.checked })} className="accent-brass-400" />
-                  Coach mode <span className="text-ink-400 text-xs">(every move graded as you play, hints, retry your mistakes)</span>
-                </label>
-                <div><div className="label mb-2">Blindfold</div>
-                  <Segmented value={String(setup.blind ?? 0)} onChange={(v) => setSetup({ ...setup, blind: Number(v) as 0 | 1 | 2 | 3 })} options={[{ value: '0', label: 'Off' }, { value: '1', label: 'Ghost' }, { value: '2', label: 'Kings only' }, { value: '3', label: 'Blind' }]} /></div>
-                <button className="btn btn-primary w-full py-3 text-base" onClick={start}>Start game</button>
-              </div>
-            </Card>
-          </div>
-        </div>
-      </Page>
-    );
-  }
-
+  const nemesis = !!live.book?.lineId.startsWith('moves-');
+  const clock = (c: Color) => {
+    if (!live.clock) return null;
+    const ms = remaining(c), active = !live.over && turn === c;
+    return <span className={`rounded px-3 py-1 text-lg font-extrabold tabular-nums ${active ? (ms < 30000 ? 'bg-[#e02828] text-white' : 'bg-white text-[#262421]') : 'bg-ink-700 text-ink-300'}`}>{fmtClock(ms)}</span>;
+  };
+  const bar = (c: Color) => (c === live.userColor
+    ? <PlayerBar name={`${data?.settings.playerName || 'You'}${data ? ` (${data.strength.rating})` : ''}`} avatar={<CoachAvatar size={34} mood="cool" />} right={clock(c)} />
+    : <PlayerBar name={<>{nemesis ? 'Nemesis' : level.name} ({level.elo})</>} sub={thinking ? 'Thinking' : pers.name} avatar={<BotFace level={level.id} style={pers.id} nemesis={nemesis} size={36} />} right={clock(c)} />);
+  const won = live.over && live.over.result !== '1/2-1/2' && (live.over.result === '1-0') === (live.userColor === 'w');
+  const fb = live.feedback;
+  const lastPly = sans.length - 1;
+  const showThreat = () => { const t = biggestThreat(fen, live.userColor === 'w' ? 'b' : 'w'); setHint(t ? [{ from: t.uci.slice(0, 2), to: t.uci.slice(2, 4), color: 'red' }] : []); setHintMsg(t ? `Watch out for ${t.san}. That is their threat.` : 'No direct threat. Improve your worst piece or make a plan.'); };
+  const showHint = async () => { try { const r = await coachEngine.analyze(fen, { depth: 12 }); const u = r.lines[0]?.pv[0]; if (u) { setHint([{ from: u.slice(0, 2), to: u.slice(2, 4), color: 'green' }]); setHintMsg('Try the green arrow.'); setLive((l) => (l ? { ...l, takebacks: l.takebacks + 1 } : l)); } } catch { /* engine busy */ } };
+  const mood: Mood = live.over ? (won ? 'cool' : live.over.result === '1/2-1/2' ? 'neutral' : 'concerned') : fb && ['blunder', 'mistake'].includes(fb.cls) ? 'concerned' : fb && ['best', 'great', 'brilliant'].includes(fb.cls) ? 'happy' : 'neutral';
+  const says = live.over ? <><b className="block text-lg">{live.over.result === '1/2-1/2' ? 'Draw' : won ? 'You won!' : 'You lost'}</b>{live.over.reason}. {savedId ? 'Your review is being prepared.' : ''}</>
+    : engineError ? engineError : hintMsg ? hintMsg
+    : live.setup.coach && fb ? <span className="flex items-start gap-2"><ClassMark k={fb.cls} size={22} /><span>{fb.text}</span></span>
+    : userTurn ? (live.setup.coach ? 'Your move. I will grade it as soon as you play.' : 'Your move.') : 'Let me think.';
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-6 py-3 sm:py-6">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
-        <div className="mx-auto w-full max-w-[min(100%,calc(100vh-170px))]">
-          <PlayerRow c={top} />
-          <Board fen={shownFen} orientation={orientation} movable={userTurn && viewPly === null ? (live.userColor === 'w' ? 'white' : 'black') : 'none'}
-            onMove={userMove} lastMove={last ? [last.slice(0, 2), last.slice(2, 4)] : undefined} blind={peek || live.over ? 0 : live.setup.blind}
-            badge={live.feedback && viewPly === null && live.moves[live.feedback.ply] ? badgeFor(live.moves[live.feedback.ply].slice(2, 4), live.feedback.cls) : undefined}
-            arrows={hint ? hint : undefined}
-            theme={data?.settings.boardTheme} coords={data?.settings.showCoords} animation={data?.settings.animation} />
-          <PlayerRow c={bottom} />
-        </div>
-        <div className="space-y-3">
-          <Card>
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="label">Opponent</div>
-                <div className="font-semibold">{level.name} <span className="text-ink-400 text-xs">~{level.elo}</span></div>
-                <div className="text-xs text-ink-300">{pers.name}</div>
-              </div>
-              <div className="text-right text-xs text-ink-400">{live.over ? live.over.reason : thinking ? 'Thinking…' : userTurn ? 'Your move' : ''}</div>
+    <>
+      <BoardLayout above={bar(top)} below={bar(bottom)}
+        board={<Board fen={shownFen} orientation={orientation} movable={userTurn && viewPly === null ? (live.userColor === 'w' ? 'white' : 'black') : 'none'}
+          onMove={userMove} lastMove={last ? [last.slice(0, 2), last.slice(2, 4)] : undefined} blind={peek || live.over ? 0 : live.setup.blind}
+          badge={fb && viewPly === null && live.moves[fb.ply] ? badgeFor(live.moves[fb.ply].slice(2, 4), fb.cls) : undefined}
+          arrows={hint ? hint : undefined}
+          theme={data?.settings.boardTheme} coords={data?.settings.showCoords} animation={data?.settings.animation} />}
+        panel={
+          <Panel title={live.book ? live.book.name : `Play ${level.name}`} icon={nemesis ? 'nemesis' : 'bot'}
+            right={<button className="btn btn-sm btn-ghost" onClick={() => setFlipped((f) => !f)}>Flip</button>}
+            actions={live.over ? <><button className="btn btn-primary flex-1" disabled={!savedId} onClick={() => savedId && go(`review/${savedId}`)}><Icon name="review" size={20} />Game Review</button><button className="btn" onClick={start}>Rematch</button></> : undefined}
+            footer={<div className="space-y-2">
+              <Stepper at={viewPly ?? lastPly} min={-1} max={lastPly} onGo={(n) => setViewPly(n >= lastPly ? null : n)} />
+              {live.over ? <button className="btn w-full" onClick={() => { setLive(null); if (bookLine || fromFen) go('play'); }}>New bot</button> : <div className="flex gap-1.5">
+                {live.setup.coach && <Tool icon="shield" label="Threat" off={!userTurn} onClick={showThreat} />}
+                {live.setup.coach && <Tool icon="bulb" label="Hint" off={!userTurn} onClick={() => void showHint()} />}
+                {live.setup.takebacks && <Tool icon="retry" label="Undo" off={live.moves.length < (live.userColor === 'w' ? 1 : 2)} onClick={takeback} />}
+                <Tool label="Draw" text="½" off={live.moves.length < 2} onClick={offerDraw} />
+                <Tool icon="flag" label="Resign" onClick={() => setConfirm(live.moves.length < 2 ? 'abandon' : 'resign')} />
+              </div>}
+            </div>}>
+            <div className="space-y-3">
+              {live.setup.coach || live.over ? <CoachSays mood={mood} size={56}>{says}</CoachSays>
+                : <div className="flex items-center gap-3"><BotFace level={level.id} style={pers.id} nemesis={nemesis} size={56} /><div className="coach-bubble relative flex-1 rounded-lg bg-white px-3.5 py-2.5 text-sm text-[#312e2b]">{says}</div></div>}
+              {live.setup.coach && !live.over && fb && ['blunder', 'mistake', 'inaccuracy'].includes(fb.cls) && live.setup.takebacks && <button className="btn btn-sm" onClick={() => { const u = fb.bestUci; takeback(); setTimeout(() => setHint([{ from: u.slice(0, 2), to: u.slice(2, 4), color: 'green' }]), 50); }}><Icon name="retry" size={18} />Retry this move</button>}
+              {live.setup.blind && !live.over ? <button className="btn btn-sm" onPointerDown={() => setPeek(true)} onPointerUp={() => setPeek(false)} onPointerLeave={() => setPeek(false)}><Icon name="eye" size={18} />Hold to see the pieces</button> : null}
+              {live.book && <BookPanel live={live} why={why} whyBusy={whyBusy} onWhy={explainDeviation} />}
+              <div className="max-h-56 overflow-hidden rounded lg:max-h-none"><div className="h-40 lg:h-auto"><MoveList sans={sans} current={viewPly ?? lastPly} onSelect={(i) => setViewPly(i === lastPly ? null : i)} startPly={fenOf([], live.startFen).turn() === 'b' ? 1 : 0} /></div></div>
+              {!live.over && <button className="btn btn-sm btn-ghost" onClick={() => setConfirm('abandon')}>Leave this game</button>}
+              {live.takebacks > 0 && <p className="text-xs text-ink-300">Help used: {live.takebacks}</p>}
             </div>
-            {engineError && <p className="mt-2 text-sm text-blunder">{engineError}</p>}
-          </Card>
-          {live.book && <BookPanel live={live} why={why} whyBusy={whyBusy} onWhy={explainDeviation} />}
-          {live.setup.coach && !live.over && (
-            <Card>
-              <div className="flex items-center justify-between"><span className="label">Coach mode</span>
-                <span className="flex gap-1">
-                  <button className="btn btn-sm" disabled={!userTurn} onClick={() => { const t = biggestThreat(fen, live.userColor === 'w' ? 'b' : 'w'); setHint(t ? [{ from: t.uci.slice(0, 2), to: t.uci.slice(2, 4), color: 'red' }] : []); setHintMsg(t ? `Their threat: ${t.san}.` : 'No direct threat: improve your worst piece or make a plan.'); }}>Threat?</button>
-                  <button className="btn btn-sm" disabled={!userTurn} onClick={async () => { const r = await coachEngine.analyze(fen, { depth: 12 }); const u = r.lines[0]?.pv[0]; if (u) { setHint([{ from: u.slice(0, 2), to: u.slice(2, 4), color: 'green' }]); setHintMsg('The engine\'s move (counts as a hint).'); setLive((l) => (l ? { ...l, takebacks: l.takebacks + 1 } : l)); } }}>Hint</button>
-                  {live.setup.blind ? <button className="btn btn-sm" onMouseDown={() => setPeek(true)} onMouseUp={() => setPeek(false)} onTouchStart={() => setPeek(true)} onTouchEnd={() => setPeek(false)}>Peek</button> : null}
-                </span></div>
-              {hintMsg && <p className="mt-1 text-xs text-ink-300">{hintMsg}</p>}
-              {live.feedback ? (
-                <div className="mt-2 text-sm">
-                  <p><span className={`font-bold cls-${live.feedback.cls}`}>{live.feedback.text}</span></p>
-                  {['blunder', 'mistake', 'inaccuracy'].includes(live.feedback.cls) && live.setup.takebacks && <button className="btn btn-sm mt-2" onClick={() => { takeback(); setHint([{ from: live.feedback!.bestUci.slice(0, 2), to: live.feedback!.bestUci.slice(2, 4), color: 'green' }]); }}>↻ Retry this move</button>}
-                </div>
-              ) : <p className="mt-2 text-xs text-ink-400">{userTurn ? 'Your move: I\'ll grade it as soon as you play.' : 'Checking…'}</p>}
-            </Card>
-          )}
-          <Card className="!p-2">
-            <div className="h-[130px] sm:h-[220px] lg:h-[320px]">
-              <MoveList sans={sans} current={viewPly ?? sans.length - 1} onSelect={(i) => setViewPly(i === sans.length - 1 ? null : i)} />
-            </div>
-            <div className="mt-2 flex justify-between gap-1 border-t border-ink-700 pt-2">
-              <button className="btn btn-ghost btn-sm" aria-label="First move" onClick={() => setViewPly(sans.length ? 0 : null)}>⏮</button>
-              <button className="btn btn-ghost btn-sm" aria-label="Previous move" onClick={() => setViewPly((v) => Math.max(0, (v ?? sans.length - 1) - 1))}>◀</button>
-              <button className="btn btn-ghost btn-sm" aria-label="Next move" onClick={() => setViewPly((v) => (v === null || v + 1 >= sans.length - 1 ? null : v + 1))}>▶</button>
-              <button className="btn btn-ghost btn-sm" aria-label="Last move" onClick={() => setViewPly(null)}>⏭</button>
-              <button className="btn btn-ghost btn-sm" aria-label="Flip board" onClick={() => setFlipped((f) => !f)}>⇅</button>
-            </div>
-          </Card>
-          {!live.over ? (
-            <div className="grid grid-cols-2 gap-2">
-              <button className="btn" disabled={!live.setup.takebacks || live.moves.length < (live.userColor === 'w' ? 1 : 2)} onClick={takeback}>↶ Takeback</button>
-              <button className="btn" onClick={offerDraw} disabled={live.moves.length < 2}>½ Offer draw</button>
-              <button className="btn" onClick={() => setConfirm('resign')} disabled={live.moves.length < 2}>⚑ Resign</button>
-              <button className="btn" onClick={() => setConfirm('abandon')}>↻ Restart</button>
-            </div>
-          ) : (
-            <Card className="border-brass-600/60">
-              <div className="text-center">
-                <div className="h-display text-2xl">{live.over.result === '1/2-1/2' ? 'Draw' : (live.over.result === '1-0') === (live.userColor === 'w') ? 'You won' : 'You lost'}</div>
-                <div className="text-sm text-ink-300 mt-1">{live.over.reason} · {live.over.result}</div>
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <button className="btn btn-primary" disabled={!savedId} onClick={() => savedId && go(`review/${savedId}`)}>Review game</button>
-                <button className="btn" onClick={start}>Rematch</button>
-                <button className="btn col-span-2" onClick={() => setLive(null)}>New opponent</button>
-              </div>
-              {savedId && <p className="mt-3 text-xs text-ink-400 text-center">Saved. Analysis runs in the background; your weakness profile updates when it finishes.</p>}
-            </Card>
-          )}
-          {live.takebacks > 0 && <p className="text-xs text-ink-400">Takebacks used: {live.takebacks}</p>}
-          {!live.over && data && (
-            <div className="grid grid-cols-2 gap-3 card p-3">
-              <Stat label="Your estimate" value={data.strength.rating} sub={data.strength.provisional ? 'provisional' : `±${data.strength.deviation}`} />
-              <Stat label="Opponent" value={`~${level.elo}`} sub={pers.name} />
-            </div>
-          )}
-        </div>
-      </div>
-      <Modal open={confirm !== null} onClose={() => setConfirm(null)} title={confirm === 'resign' ? 'Resign this game?' : 'Abandon and restart?'}>
-        <p className="text-sm text-ink-300">{confirm === 'resign' ? 'The game will be saved as a loss and analysed.' : 'The current game will not be saved.'}</p>
+          </Panel>
+        } />
+      <Modal open={confirm !== null} onClose={() => setConfirm(null)} title={confirm === 'resign' ? 'Resign this game?' : 'Leave this game?'}>
+        <p className="text-sm text-ink-300">{confirm === 'resign' ? 'It is saved as a loss and reviewed.' : 'It will not be saved.'}</p>
         <div className="mt-4 flex justify-end gap-2">
-          <button className="btn" onClick={() => setConfirm(null)}>Cancel</button>
+          <button className="btn" onClick={() => setConfirm(null)}>Keep playing</button>
           <button className="btn btn-primary" onClick={() => {
             const c = confirm; setConfirm(null);
             if (c === 'resign') finish(live, live.userColor === 'w' ? '0-1' : '1-0', `${data?.settings.playerName || 'You'} resigned`);
             else { token.current++; playEngine.cancelAll(); setThinking(false); setLive(null); }
-          }}>{confirm === 'resign' ? 'Resign' : 'Restart'}</button>
+          }}>{confirm === 'resign' ? 'Resign' : 'Leave'}</button>
         </div>
       </Modal>
-    </div>
+    </>
   );
 }
-export { START_FEN };
+function Tool({ icon, text, label, off, onClick }: { icon?: IconName; text?: string; label: string; off?: boolean; onClick: () => void }) {
+  return <button className="btn flex-1 flex-col !gap-0 !px-1 !py-1.5 text-xs" disabled={off} onClick={onClick}>{icon ? <Icon name={icon} size={22} /> : <span className="text-base font-extrabold leading-[22px]">{text}</span>}{label}</button>;
+}
 
 /** While playing a line: where you are in it, why the last book move was played, and where you left it. */
 function BookPanel({ live, why, whyBusy, onWhy }: { live: Live; why: { ply: number; c: Comparison } | null; whyBusy: boolean; onWhy: () => void }) {
@@ -554,10 +428,9 @@ function BookPanel({ live, why, whyBusy, onWhy }: { live: Live; why: { ply: numb
   const teach = inLine && lastIdx >= 0 ? teachMove(fenOf(live.moves.slice(0, lastIdx)).fen(), live.moves[lastIdx], live.userColor, b.notes[lastIdx]) : null;
   const d = b.deviated;
   return (
-    <Card>
-      <div className="label">Opening line</div>
-      <div className="font-semibold text-sm">{b.name}</div>
-      {inLine && n < b.uci.length && <p className="mt-1 text-xs text-ink-400">Book move {n + 1} of {b.uci.length}{(n % 2 === 0) === (live.userColor === 'w') ? ': your turn, play the line from memory.' : ''}</p>}
+    <div className="rounded-lg bg-ink-900 p-3">
+      <h2 className="text-sm font-extrabold">Opening line</h2>
+      {inLine && n < b.uci.length && <p className="mt-1 text-xs text-ink-300">Book move {n + 1} of {b.uci.length}{(n % 2 === 0) === (live.userColor === 'w') ? ': your turn, play the line from memory.' : ''}</p>}
       {inLine && n >= b.uci.length && <p className="mt-1 text-sm text-good">Line complete. From here it's a real game: use the plans you learned.</p>}
       {teach && <p className="mt-2 text-sm text-ink-200"><b>{teach.san}</b> {teach.mine ? '(you)' : '(them)'}: <Explained text={teach.text} /></p>}
       {d && (
@@ -566,7 +439,7 @@ function BookPanel({ live, why, whyBusy, onWhy }: { live: Live; why: { ply: numb
           {why?.ply === d.ply ? <WhyBetter c={why.c} className="mt-2" /> : <button className="btn btn-sm mt-2" disabled={whyBusy} onClick={onWhy}>{whyBusy ? 'Comparing…' : 'Why is the book move better?'}</button>}
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 function sanAt(moves: string[], ply: number, uci: string) {

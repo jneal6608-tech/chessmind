@@ -39,7 +39,7 @@ export function weeklyReport(games: GameRecord[], attempts: Attempt[], profile: 
     const rel = m.before === 0 ? (m.now === 0 ? 0 : 1) : Math.abs(d) / Math.abs(m.before);
     if (rel < 0.08) continue;
     const good = m.better === 'up' ? d > 0 : d < 0;
-    (good ? improved : needsWork).push(`${m.label}: ${m.fmt(m.before)} → ${m.fmt(m.now)}`);
+    (good ? improved : needsWork).push(`${m.label}: ${m.fmt(m.before)} to ${m.fmt(m.now)}`);
   }
   // Weakness incidents per game, this week vs baseline
   const rate = (gs: GameRecord[], key: string) => gs.length ? gs.reduce((a, g) => a + g.analysis!.moves.filter((m) => m.color === g.userColor && m.tags.some((t) => t.key === key && t.confidence >= 0.4) && m.cls !== 'inaccuracy').length, 0) / gs.length : 0;
@@ -48,8 +48,8 @@ export function weeklyReport(games: GameRecord[], attempts: Attempt[], profile: 
     for (const s of profile.stats) {
       const a = rate(base, s.key), b = rate(week, s.key);
       if (a === 0 && b === 0) continue;
-      if (b < a * 0.6 && a >= 0.3) decreased.push(`${WEAKNESS[s.key]?.label ?? s.key}: ${a.toFixed(1)} → ${b.toFixed(1)} per game`);
-      else if (b > a * 1.5 && b >= 0.3) increased.push(`${WEAKNESS[s.key]?.label ?? s.key}: ${a.toFixed(1)} → ${b.toFixed(1)} per game`);
+      if (b < a * 0.6 && a >= 0.3) decreased.push(`${WEAKNESS[s.key]?.label ?? s.key}: ${a.toFixed(1)} to ${b.toFixed(1)} per game`);
+      else if (b > a * 1.5 && b >= 0.3) increased.push(`${WEAKNESS[s.key]?.label ?? s.key}: ${a.toFixed(1)} to ${b.toFixed(1)} per game`);
     }
   }
   const priorities = profile.top.map((w) => `${w.label}: ${WEAKNESS[w.key]?.lesson ?? ''}`);

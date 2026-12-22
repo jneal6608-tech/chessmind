@@ -179,12 +179,12 @@ export function GameReviewPage({ id, ply: plyParam }: { id: string; ply?: string
       />
       {lab && (
         <div className="fixed inset-0 z-40 overflow-y-auto bg-ink-950/95 backdrop-blur p-2 sm:p-6">
-          <div className="mx-auto max-w-[1280px]"><IdeaLab fen={lab.fen} level={level} theme={data.settings.boardTheme} coords={data.settings.showCoords} onClose={() => setLab(null)} intro={lab.intro} /></div>
+          <div><IdeaLab fen={lab.fen} level={level} theme={data.settings.boardTheme} coords={data.settings.showCoords} onClose={() => setLab(null)} intro={lab.intro} /></div>
         </div>
       )}
       {explore && (
         <div data-explorer className="fixed inset-0 z-40 overflow-y-auto bg-ink-950/95 backdrop-blur p-2 sm:p-6">
-          <div className="mx-auto max-w-[1320px]"><AnalysisBoard fen={explore.fen} gameMove={explore.gameMove} initialLine={explore.initialLine} orientation={orientation} theme={data.settings.boardTheme} coords={data.settings.showCoords}
+          <div><AnalysisBoard fen={explore.fen} gameMove={explore.gameMove} initialLine={explore.initialLine} orientation={orientation} theme={data.settings.boardTheme} coords={data.settings.showCoords}
             title={explore.title ?? 'Analyse from here'} onClose={() => setExplore(null)} /></div>
         </div>
       )}

@@ -42,7 +42,7 @@ function buildPlan(d: AppData, c: CoachState, minutes: number, next?: PathStep):
   const recentLoss = c.recap?.games.filter((g) => g.analysis && scoreFor(g) === 0).pop() ?? d.games.filter((g) => g.analysis && scoreFor(g) === 0 && Date.now() - g.date < 3 * 86400000).pop();
   if (recentLoss) t.push({ icon: 'retry', label: `Learn from your loss vs ${recentLoss.opponent.name}`, why: 'Retry the moves that decided it, while you still remember the game.', minutes: 5, path: `review/${recentLoss.id}/learn` });
   const w = c.weaknesses[0];
-  if (w) t.push({ icon: 'target', label: `Weak spot #1: ${w.title}`, why: `${w.category} · ${w.action.label}`, minutes: 7, path: w.action.path });
+  if (w) t.push({ icon: 'target', label: `Weak spot #1: ${w.title}`, why: `${w.category}. ${w.action.label}`, minutes: 7, path: w.action.path });
   const due = d.exercises.filter((e) => { const k = d.cards.get(e.id); return k && k.due <= Date.now(); }).length;
   if (due) t.push({ icon: 'brain', label: `${Math.min(due, 10)} positions due for review`, why: 'Spaced repetition: they come back right before you would forget them.', minutes: 4, path: 'training/session/review' });
   t.push({ icon: 'puzzle', label: 'Rated puzzles', why: `Puzzle rating ${c.puzzles.rating}${c.puzzles.games ? '' : ' (provisional)'}: tactics are the fastest way up below 2200.`, minutes: minutes >= 20 ? 8 : 5, path: 'puzzles/rated' });

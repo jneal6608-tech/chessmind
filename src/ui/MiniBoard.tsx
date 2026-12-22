@@ -30,7 +30,7 @@ export function MiniBoard({ fen, orientation = 'white', onSquare, overlay = {}, 
       <div key={sq} className={`sq ${light ? 'l' : 'd'}`} onClick={() => onSquare?.(sq)} role={onSquare ? 'button' : undefined} aria-label={sq}>
         {overlay[sq] && <span className="ov" style={{ background: overlay[sq] }} />}
         {p && !hidePieces && <img src={`./pieces/${p.color}${p.type}.svg`} alt="" />}
-        {labels[sq] && <span className="lab" style={{ color: overlay[sq] ? '#fff' : undefined, textShadow: overlay[sq] ? '0 1px 2px rgba(0,0,0,.7)' : undefined }}>{labels[sq]}</span>}
+        {labels[sq] && <span className="lab" style={{ color: overlay[sq] ? '#262421' : undefined }}>{labels[sq]}</span>}
       </div>,
     );
   }

@@ -44,20 +44,14 @@ export function AnalysisPage({ fenParam }: { fenParam?: string }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1320px] px-2 sm:px-6 py-3 sm:py-6 fade-in">
-      <AnalysisBoard key={key} fen={root} initialLine={line} theme={data.settings.boardTheme} coords={data.settings.showCoords}
-        intro={line.length ? 'Step through the game with ▶ or the arrow keys: every move gets rated. Play your own moves at any point to explore.' : undefined} />
-      <div className="mt-4 card p-3">
-        <div className="label mb-1">Load a position or game</div>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <textarea className="input h-16 font-mono text-xs" placeholder="Paste a FEN, a PGN, or moves like: e4 e5 Nf3 Nc6 Bb5" value={text} onChange={(e) => setText(e.target.value)} />
-          <div className="flex sm:flex-col gap-2">
-            <button className="btn btn-primary" onClick={load}>Load</button>
-            <button className="btn" onClick={() => { setRoot(START_FEN); setLine([]); setKey((k) => k + 1); setText(''); }}>New board</button>
-          </div>
-        </div>
-        {err && <p className="mt-1 text-sm text-blunder">{err}</p>}
-      </div>
-    </div>
+    <AnalysisBoard key={key} fen={root} initialLine={line} theme={data.settings.boardTheme} coords={data.settings.showCoords}
+      intro={line.length ? 'Step through the game with the arrows: every move gets a grade. Play your own moves at any point to explore.' : undefined}
+      setup={<div className="space-y-3">
+        <p className="text-sm text-ink-300">Paste a game (PGN), a position (FEN), or just moves like: e4 e5 Nf3 Nc6 Bb5</p>
+        <textarea className="input h-48 text-sm" aria-label="Game, position or moves" value={text} onChange={(e) => setText(e.target.value)} />
+        {err && <p className="text-sm text-blunder">{err}</p>}
+        <div className="flex gap-2"><button className="btn btn-primary flex-1" disabled={!text.trim()} onClick={load}>Load</button><button className="btn" onClick={() => { setRoot(START_FEN); setLine([]); setKey((k) => k + 1); setText(''); }}>Empty the board</button></div>
+        <p className="text-xs text-ink-300">Games you played are in <a className="underline" href="#/games">Games</a>.</p>
+      </div>} />
   );
 }

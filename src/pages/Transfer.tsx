@@ -16,7 +16,7 @@ export function TransferPage() {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { Promise.all([kv.get<number>('lastBackup'), kv.get<number>('lastImport')]).then(([e, i]) => setLast({ exported: e, imported: i })); }, []);
-  if (!data) return <Page title="Move your data"><Spinner /></Page>;
+  if (!data) return <Page title="Move your data" icon="devices"><Spinner /></Page>;
   const name = `chessmind-${new Date().toISOString().slice(0, 10)}.json`;
   async function share() {
     setBusy(true); setMsg('');
@@ -43,22 +43,22 @@ export function TransferPage() {
   }
   const when = (t?: number) => (t ? new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'never');
   return (
-    <Page title="Move your data" subtitle="ChessMind keeps everything on the device: free and private. To use it on your iPhone and your laptop, pass a backup file between them. Importing merges, so nothing is lost.">
-      <CoachSays text="Tip: save the backup to iCloud Drive (or Google Drive). Then on the other device, open ChessMind → Move your data → Import, and pick the file. Do it after a training session on one device, and before you start on the other." />
+    <Page title="Move your data" icon="devices" subtitle="ChessMind keeps everything on the device: free and private. To use it on your iPhone and your laptop, pass a backup file between them. Importing merges, so nothing is lost.">
+      <CoachSays text="Tip: save the backup to iCloud Drive (or Google Drive). Then on the other device, open ChessMind, go to Move your data, tap Import and pick the file. Do it after a training session on one device, and before you start on the other." />
       <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
-        <Card className="card-hi" title="1 · Send from this device">
+        <Card className="" title="1. Send from this device">
           <p className="text-sm text-ink-300">On iPhone this opens the share sheet: choose <b>Save to Files</b> (iCloud Drive) or <b>AirDrop</b> to your laptop. On a computer it downloads the file.</p>
-          <button className="btn btn-primary mt-4 w-full py-3" disabled={busy} onClick={share}>{busy ? <Spinner /> : 'Share backup'}</button>
-          <p className="mt-2 text-xs text-ink-500">Last sent: {when(last.exported)} · {data.games.length} games, {data.attempts.length} answers</p>
+          <button className="btn btn-primary mt-4 btn-lg w-full" disabled={busy} onClick={share}>{busy ? <Spinner /> : 'Share backup'}</button>
+          <p className="mt-2 text-xs text-ink-300">Last sent: {when(last.exported)}. {data.games.length} games, {data.attempts.length} answers</p>
         </Card>
-        <Card className="card-hi" title="2 · Receive on the other device">
+        <Card className="" title="2. Receive on the other device">
           <p className="text-sm text-ink-300">Pick the backup file. Games, puzzle and drill history, lessons, exams, Woodpecker cycles and repertoire are combined; settings on this device stay as they are.</p>
-          <label className="btn mt-4 w-full py-3 cursor-pointer">{busy ? <Spinner /> : 'Import backup…'}<input type="file" accept=".json,application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void load(f); e.target.value = ''; }} /></label>
-          <p className="mt-2 text-xs text-ink-500">Last received: {when(last.imported)}</p>
+          <label className="btn mt-4 btn-lg w-full cursor-pointer">{busy ? <Spinner /> : 'Import backup'}<input type="file" accept=".json,application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void load(f); e.target.value = ''; }} /></label>
+          <p className="mt-2 text-xs text-ink-300">Last received: {when(last.imported)}</p>
         </Card>
       </div>
       {msg && <p className="mt-4 text-sm text-ink-200">{msg}</p>}
-      <p className="mt-6 text-xs text-ink-500">Your Chess.com games also sync on each device by themselves; the backup carries everything else (training, ratings, progress). API keys and tokens are never included.</p>
+      <p className="mt-6 text-xs text-ink-300">Your Chess.com games also sync on each device by themselves; the backup carries everything else (training, ratings, progress). API keys and tokens are never included.</p>
     </Page>
   );
 }

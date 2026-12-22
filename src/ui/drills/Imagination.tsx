@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
 import { Board } from '../Board';
 import { MiniBoard } from '../MiniBoard';
-import { Card, Segmented, Spinner } from '../common';
+import { Spinner } from '../common';
 import { Explained } from '../Explained';
 import { DrillShell, DrillLayout, Choice, useDrill } from './common';
 import { PuzzleBoard } from '../PuzzleBoard';
@@ -38,9 +38,8 @@ export function ImaginationDrills({ theme, initial }: { theme: string; initial?:
   const themeKey = { hunt: 'img_brilliant', storm: 'img_storm', want: 'img_prophylaxis', target: 'img_target', hidden: 'img_hidden', sac: 'img_sac', dream: 'img_dream' }[kind];
   const d = useDrill(themeKey);
   return (
-    <DrillShell title="Imagination" marks={d.marks} intro={KINDS.find((k) => k.value === kind)!.text}
+    <DrillShell title="Imagination" icon="spark" kinds={KINDS} kind={kind} onKind={(k) => setKind(k as Kind)} marks={d.marks} intro={KINDS.find((k) => k.value === kind)!.text}
       right={<button className="btn btn-sm" onClick={() => go('training/session/egtactics')}>Studies</button>}>
-      <div className="mb-4"><Segmented value={kind} onChange={setKind} options={KINDS.map((k) => ({ value: k.value, label: k.label }))} /></div>
       {kind === 'hunt' && <Hunt theme={theme} rec={d.record} />}
       {kind === 'storm' && <Storm theme={theme} rec={d.record} />}
       {kind === 'want' && <Want theme={theme} rec={d.record} />}
@@ -61,11 +60,11 @@ function Hunt({ theme, rec }: { theme: string; rec: Rec }) {
   useEffect(() => { setRes(null); setShowKind(false); }, [item]);
   return (
     <DrillLayout board={<PuzzleBoard key={item.ex.id + seed} ex={item.ex} theme={theme} showSolution onDone={(o) => { setRes(o.success); void rec(o.success, item.ex.rating + 150); }} />}
-      side={<Card>
+      side={<div>
         <p className="font-semibold">Find the move you would normally overlook.</p>
         {showKind || res !== null ? <p className="mt-1 text-sm text-brass-300">{HUNT_TEXT[item.kind]}</p> : <button className="btn btn-sm mt-2" onClick={() => setShowKind(true)}>What kind of move?</button>}
         {res !== null && <><p className={`mt-2 text-sm font-semibold ${res ? 'text-good' : 'text-mistake'}`}>{res ? 'Brilliant!' : 'Not this time.'}</p><p className="text-xs text-ink-300"><Explained text={item.ex.explanation} /></p><button className="btn btn-primary mt-3 w-full" onClick={() => setSeed(Date.now())}>Next</button></>}
-      </Card>} />
+      </div>} />
   );
 }
 
@@ -99,13 +98,13 @@ function Storm({ theme, rec }: { theme: string; rec: Rec }) {
   return (
     <DrillLayout board={<Board fen={ex.fen} orientation={side} movable={top ? 'none' : side} onMove={(u) => { if (!start) setStart(Date.now()); if (!cands.includes(u)) setCands([...cands, u]); }}
       arrows={(top ? top.map((t) => ({ from: t.uci.slice(0, 2), to: t.uci.slice(2, 4), color: (cands.includes(t.uci) ? 'green' : 'yellow') as 'green' | 'yellow' })) : cands.map((c) => ({ from: c.slice(0, 2), to: c.slice(2, 4), color: 'blue' as const })))} theme={theme} />}
-      side={<Card>
+      side={<div>
         <div className="flex justify-between"><span className="font-semibold">{cands.length} candidate{cands.length === 1 ? '' : 's'}</span><span className="tabular-nums text-ink-300">{(left / 1000).toFixed(0)}s</span></div>
-        <div className="mt-2 flex flex-wrap gap-1">{cands.map((c) => <span key={c} className={`chip font-mono ${top ? (top.some((t) => t.uci === c) ? 'text-good border-good/50' : 'text-ink-400') : ''}`}>{sanOf(c)}</span>)}</div>
+        <div className="mt-2 flex flex-wrap gap-1">{cands.map((c) => <span key={c} className={`chip ${top ? (top.some((t) => t.uci === c) ? 'text-good border-good/50' : 'text-ink-400') : ''}`}>{sanOf(c)}</span>)}</div>
         {!top ? <button className="btn btn-primary mt-3 w-full" disabled={!cands.length || busy} onClick={finish}>{busy ? <Spinner /> : 'Done: compare with Stockfish'}</button>
-          : <><p className="mt-3 text-sm">Serious moves here: <b className="font-mono">{top.map((t) => t.san).join(', ')}</b>. You found <b className="text-good">{cands.filter((c) => top.some((t) => t.uci === c)).length}</b> (green arrows); yellow = missed.</p><button className="btn btn-primary mt-3 w-full" onClick={() => setSeed(Date.now())}>Next position</button></>}
+          : <><p className="mt-3 text-sm">Serious moves here: <b className="font-extrabold">{top.map((t) => t.san).join(', ')}</b>. You found <b className="text-good">{cands.filter((c) => top.some((t) => t.uci === c)).length}</b> (green arrows); yellow = missed.</p><button className="btn btn-primary mt-3 w-full" onClick={() => setSeed(Date.now())}>Next position</button></>}
         <p className="mt-2 text-xs text-ink-400">Play each candidate on the board; it springs back so you can enter the next.</p>
-      </Card>} />
+      </div>} />
   );
 }
 
@@ -134,13 +133,13 @@ function Want({ theme, rec }: { theme: string; rec: Rec }) {
   return (
     <DrillLayout board={step === 'idea' || step === 'checking' ? <Board fen={nm} orientation={side} movable={step === 'idea' ? them : 'none'} onMove={guess} theme={theme} />
       : <PuzzleBoard key={ex.id} ex={{ ...ex, prevFen: undefined, lastMove: undefined }} theme={theme} onDone={(o) => { setOk2(o.success); setStep('done'); void rec(!!idea?.ok && o.success, ex.rating + 200); }} />}
-      side={<Card>
+      side={<div>
         {step === 'idea' && <p className="font-semibold">Step 1: if it were {them === 'white' ? 'White' : 'Black'}'s move again, what would they play? Play it for them.</p>}
-        {step === 'checking' && <p className="text-sm flex items-center gap-2"><Spinner /> Checking…</p>}
+        {step === 'checking' && <p className="text-sm flex items-center gap-2"><Spinner /> Checking</p>}
         {idea && <p className={`text-sm ${idea.ok ? 'text-good' : 'text-mistake'}`}>{idea.ok ? `Yes: ${idea.mine} is their idea.` : `Their real idea was ${idea.bestSan}.`}</p>}
         {step === 'stop' && <p className="mt-2 font-semibold">Step 2: now find your move that deals with it.</p>}
         {step === 'done' && <><p className={`mt-2 text-sm font-semibold ${ok2 ? 'text-good' : 'text-mistake'}`}>{ok2 ? 'Threat stopped!' : 'Not the right defence.'}</p><p className="text-xs text-ink-300"><Explained text={ex.explanation} /></p><button className="btn btn-primary mt-3 w-full" onClick={() => setSeed(Date.now())}>Next</button></>}
-      </Card>} />
+      </div>} />
   );
 }
 
@@ -153,10 +152,10 @@ function PuzzleWithText({ theme, rec, pool, text }: { theme: string; rec: Rec; p
   if (!ex) return null;
   return (
     <DrillLayout board={<PuzzleBoard key={ex.id + seed} ex={ex} theme={theme} showSolution onDone={(o) => { setRes(o.success); void rec(o.success, ex.rating + 100); }} />}
-      side={<Card>
+      side={<div>
         <p className="font-semibold text-brass-300">{text(ex)}</p>
         {res !== null && <><p className={`mt-2 text-sm font-semibold ${res ? 'text-good' : 'text-mistake'}`}>{res ? 'Found it!' : 'Missed.'}</p><p className="text-xs text-ink-300"><Explained text={ex.explanation} /></p><button className="btn btn-primary mt-3 w-full" onClick={() => setSeed(Date.now())}>Next</button></>}
-      </Card>} />
+      </div>} />
   );
 }
 
@@ -197,15 +196,15 @@ function Sac({ theme, rec }: { theme: string; rec: Rec }) {
     })();
     return () => { off = true; };
   }, [seed]);
-  if (!q) return <p className="text-sm flex items-center gap-2"><Spinner /> Setting up a sacrifice…</p>;
+  if (!q) return <DrillLayout board={<MiniBoard theme={theme} />} side={<p className="text-sm flex items-center gap-2"><Spinner /> Setting up a sacrifice</p>} />;
   const answer = q.works ? 'It works' : 'It fails';
   return (
     <DrillLayout board={<Board fen={q.fen} orientation={q.fen.split(' ')[1] === 'w' ? 'white' : 'black'} movable="none" theme={theme} arrows={[{ from: q.uci.slice(0, 2), to: q.uci.slice(2, 4), color: 'yellow' }]} />}
-      side={<Card>
-        <p className="font-semibold">Does the sacrifice <span className="font-mono">{q.san}</span> work?</p>
+      side={<div>
+        <p className="font-semibold">Does the sacrifice <span className="font-extrabold">{q.san}</span> work?</p>
         <div className="mt-2"><Choice options={['It works', 'It fails']} answer={answer} picked={picked} onPick={(o) => { setPicked(o); void rec(o === answer, 1300); }} /></div>
         {picked && <><p className="mt-2 text-sm text-ink-300"><Explained text={q.why} /></p><button className="btn btn-primary mt-3 w-full" onClick={() => setSeed(Date.now())}>Next</button></>}
-      </Card>} />
+      </div>} />
   );
 }
 
@@ -241,12 +240,12 @@ function Dream({ theme, rec }: { theme: string; rec: Rec }) {
   if (plan) for (const m of plan) { overlay[m.from] = overlay[m.from] ?? 'rgba(79,179,154,.35)'; overlay[m.to] = 'rgba(79,179,154,.6)'; }
   return (
     <DrillLayout board={<MiniBoard fen={ex.fen} theme={theme} orientation={me === 'w' ? 'white' : 'black'} overlay={overlay} onSquare={plan ? undefined : (s) => { const p = c.get(s); if (!piece) { if (p && p.color === me && p.type !== 'k') setPiece(s); } else if (!target) void compare(s); }} />}
-      side={<Card>
-        <p className="font-semibold">{!piece ? 'Tap the piece you would improve.' : !target ? `Where does the ${PIECE_NAME[c.get(piece)!.type]} on ${piece} belong? Tap the dream square (it doesn't have to be one move away).` : busy ? 'Comparing with Stockfish…' : 'Stockfish\'s plan:'}</p>
-        {plan && <><ul className="mt-2 text-sm space-y-0.5">{plan.map((m) => <li key={m.from}>{PIECE_NAME[c.get(m.from as Square)?.type ?? 'p']} {m.from} → <b>{m.to}</b></li>)}</ul>
-          <p className="mt-2 text-sm">{plan.some((m) => m.from === piece) ? (plan.some((m) => m.from === piece && m.to === target) ? '✅ Exactly the engine\'s idea.' : '🟡 Right piece, the engine takes it to another square (green).') : '❌ The engine improves other pieces first (green).'}</p>
+      side={<div>
+        <p className="font-semibold">{!piece ? 'Tap the piece you would improve.' : !target ? `Where does the ${PIECE_NAME[c.get(piece)!.type]} on ${piece} belong? Tap the dream square (it doesn't have to be one move away).` : busy ? 'Comparing with Stockfish' : 'Stockfish\'s plan:'}</p>
+        {plan && <><ul className="mt-2 text-sm space-y-0.5">{plan.map((m) => <li key={m.from}>{PIECE_NAME[c.get(m.from as Square)?.type ?? 'p']} {m.from} to <b>{m.to}</b></li>)}</ul>
+          <p className="mt-2 text-sm">{plan.some((m) => m.from === piece) ? (plan.some((m) => m.from === piece && m.to === target) ? 'Exactly the engine\'s idea.' : 'Right piece, the engine takes it to another square (green).') : 'The engine improves other pieces first (green).'}</p>
           <button className="btn btn-primary mt-3 w-full" onClick={() => setSeed(Date.now())}>Next position</button></>}
         {piece && !target && <button className="btn btn-ghost btn-sm mt-2" onClick={() => setPiece(null)}>Choose another piece</button>}
-      </Card>} />
+      </div>} />
   );
 }

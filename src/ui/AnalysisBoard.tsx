@@ -2,12 +2,14 @@
 // evaluation bar, Stockfish's top lines, a label for every move you try
 // (brilliant ... blunder) and plain-words answers to "why is this move better
 // than that one?". Used from game reviews ("Analyse from here") and on its own.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Chess } from 'chess.js';
 import { Board, type Arrow } from './Board';
 import { EvalBar } from './EvalBar';
 import { MoveList } from './MoveList';
-import { Spinner } from './common';
+import { BoardLayout, Panel, Spinner } from './common';
+import { Stepper } from './Stepper';
+import { ClassMark } from './ClassMark';
 import { Explained } from './Explained';
 import { CLASS_LABEL, CLASS_MEANING, badgeFor } from './classes';
 import { coachEngine } from '../engine/browser';
@@ -35,6 +37,8 @@ export interface AnalysisBoardProps {
   /** Moves to load straight away (e.g. the engine's suggestion or the game continuation). */
   initialLine?: string[];
   onClose?: () => void;
+  /** Extra tab for loading a position or a game. */
+  setup?: ReactNode;
 }
 
 export function AnalysisBoard(p: AnalysisBoardProps) {
@@ -86,16 +90,6 @@ export function AnalysisBoard(p: AnalysisBoardProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fen, nonce]);
   useEffect(() => () => coachEngine.stop(), []);
-
-  useEffect(() => {
-    const f = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).tagName === 'INPUT') return;
-      if (e.key === 'ArrowLeft') { e.preventDefault(); setIdx((i) => Math.max(0, i - 1)); }
-      if (e.key === 'ArrowRight') { e.preventDefault(); setIdx((i) => Math.min(fens.length - 1, i + 1)); }
-    };
-    window.addEventListener('keydown', f);
-    return () => window.removeEventListener('keydown', f);
-  }, [fens.length]);
 
   function play(ucis: string[]) {
     const next = [...line.slice(0, cur), ...ucis];
@@ -151,64 +145,38 @@ export function AnalysisBoard(p: AnalysisBoardProps) {
   const gameSan = p.gameMove ? sanOf(p.fen, p.gameMove) : undefined;
   const thinking = !pos.isGameOver() && (here?.depth ?? 0) < DEPTH;
 
+  const [tab, setTab] = useState('analysis');
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_440px] items-start">
-      <div>
-        <div className="mx-auto flex w-full max-w-[min(100%,calc(100vh-190px))] gap-2">
-          {showEngine && <EvalBar cp={evalWhite} flipped={flip} thinking={thinking} />}
-          <div className="flex-1 min-w-0">
-            <Board fen={fen} orientation={flip ? 'black' : 'white'} movable="both" onMove={(u) => play([u])}
-              lastMove={lastMove ? [lastMove.slice(0, 2), lastMove.slice(2, 4)] : undefined} arrows={arrows} theme={p.theme} coords={p.coords}
-              badge={lastMove && lastCls ? badgeFor(lastMove.slice(2, 4), lastCls) : undefined} />
-          </div>
-        </div>
-        <div className="mt-2 flex flex-wrap justify-center gap-1">
-          <button className="btn btn-ghost btn-sm" onClick={() => setIdx(0)} aria-label="Start">⏮</button>
-          <button className="btn btn-ghost btn-sm" onClick={() => setIdx(Math.max(0, cur - 1))} aria-label="Back">◀</button>
-          <button className="btn btn-ghost btn-sm" onClick={() => setIdx(Math.min(fens.length - 1, cur + 1))} aria-label="Forward">▶</button>
-          <button className="btn btn-ghost btn-sm" onClick={() => setIdx(fens.length - 1)} aria-label="End">⏭</button>
-          <button className="btn btn-ghost btn-sm" onClick={() => setFlip(!flip)} aria-label="Flip">⇅</button>
-          <button className="btn btn-sm" onClick={() => { setLine([]); setIdx(0); setCmp(null); }} disabled={!line.length}>↺ Reset</button>
-          <button className="btn btn-sm" onClick={() => setShowEngine(!showEngine)}>{showEngine ? 'Hide engine' : 'Show engine'}</button>
-        </div>
-      </div>
-
-      <div className="card p-4 space-y-3 max-h-none lg:max-h-[calc(100vh-120px)] overflow-y-auto scroll-thin">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <div className="h-display text-lg">{p.title ?? 'Analysis board'}</div>
-            <p className="text-sm text-ink-300">{p.intro ?? 'Move pieces for both sides to test your own ideas. Every move you play gets a label and an explanation.'}</p>
-          </div>
-          {p.onClose && <button className="btn btn-ghost btn-sm" onClick={p.onClose} aria-label="Close">✕</button>}
-        </div>
-
-        {gameSan && cur === 0 && <p className="text-xs text-ink-400">In the game, <b className="text-ink-200">{gameSan}</b> was played here.</p>}
-
-        {line.length > 0 && (
-          <div>
-            <div className="h-[120px] rounded-lg bg-ink-900 p-1">
-              <MoveList sans={sans} current={cur - 1} classes={classes} startPly={plyOf(p.fen)} onSelect={(i) => setIdx(i + 1)} />
-            </div>
-            <p className="mt-1 text-[11px] text-ink-500">Click a move to jump to it. Playing a different move there starts a new line. ← → keys step through.</p>
-          </div>
-        )}
-
+    <BoardLayout
+      board={<div className="flex w-full gap-1.5 lg:gap-2">
+        {showEngine && <EvalBar cp={evalWhite} flipped={flip} thinking={thinking} />}
+        <div className="min-w-0 flex-1"><Board fen={fen} orientation={flip ? 'black' : 'white'} movable="both" onMove={(u) => play([u])}
+          lastMove={lastMove ? [lastMove.slice(0, 2), lastMove.slice(2, 4)] : undefined} arrows={arrows} theme={p.theme} coords={p.coords}
+          badge={lastMove && lastCls ? badgeFor(lastMove.slice(2, 4), lastCls) : undefined} /></div>
+      </div>}
+      panel={
+        <Panel title={p.title ?? 'Analysis'} icon="analysis" back={p.onClose}
+          right={<span className="flex items-center gap-2 text-xs font-normal text-ink-300">{showEngine && !pos.isGameOver() && <>{thinking && <Spinner />}depth {Math.min(here?.depth ?? 0, DEPTH)}</>}<button className="btn btn-sm" aria-pressed={showEngine} onClick={() => setShowEngine(!showEngine)}>{showEngine ? 'Hide engine' : 'Show engine'}</button></span>}
+          tabs={p.setup ? [{ id: 'analysis', label: 'Analysis', icon: 'analysis' }, { id: 'setup', label: 'Load a game', icon: 'review' }] : undefined} tab={tab} onTab={setTab}
+          footer={<div className="space-y-2">
+            <Stepper at={cur} max={fens.length - 1} onGo={setIdx} />
+            <div className="flex gap-1.5"><button className="btn btn-sm flex-1" onClick={() => setFlip(!flip)}>Flip board</button><button className="btn btn-sm flex-1" onClick={() => { setLine([]); setIdx(0); setCmp(null); }} disabled={!line.length}>Start over</button></div>
+          </div>}>
+          {tab === 'setup' ? p.setup : <div className="space-y-3">
         {/* The move just played in the variation */}
         {lastMove && (
-          <div className={`rounded-xl p-3 text-sm ring-1 ${lastCls && ['blunder', 'mistake', 'miss'].includes(lastCls) ? 'bg-blunder/10 ring-blunder/30' : lastCls === 'inaccuracy' ? 'bg-inacc/10 ring-inacc/30' : 'bg-ink-800/60 ring-ink-700'}`}>
+          <div className={`rounded-lg bg-ink-900 p-3 text-sm`}>
             <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold">{sans[cur - 1]}{' '}
-                {lastCls ? <span className={`cls-${lastCls}`}>· {CLASS_LABEL[lastCls]}</span> : <span className="text-ink-400 text-xs inline-flex items-center gap-1"><Spinner /> rating the move…</span>}
-              </span>
-              {lastCls && <span className="text-[11px] text-ink-400 text-right">{CLASS_MEANING[lastCls]}</span>}
+              <span className="flex items-center gap-2 font-extrabold">{lastCls && <ClassMark k={lastCls} size={22} />}{sans[cur - 1]}{lastCls ? <span className={`cls-${lastCls}`}>{CLASS_LABEL[lastCls]}</span> : <span className="inline-flex items-center gap-1 text-xs font-normal text-ink-300"><Spinner /> rating the move</span>}</span>
             </div>
+            {lastCls && <p className="mt-1 text-xs text-ink-300">{CLASS_MEANING[lastCls]}</p>}
             <p className="mt-1 text-ink-200"><Explained text={describeMove(fens[cur - 1], lastMove, new Chess(fens[cur - 1]).turn())} /></p>
             {playedCmp && !playedCmp.equal && (
               <div className="mt-2 border-t border-ink-700 pt-2">
                 <div className="text-ink-100"><Explained text={playedCmp.summary} /></div>
                 <ul className="mt-1 list-disc pl-5 space-y-0.5 text-ink-300">{playedCmp.reasons.map((r, i) => <li key={i}><Explained text={r} /></li>)}</ul>
                 <div className="mt-2 flex gap-2">
-                  <button className="btn btn-sm" onClick={() => { setIdx(cur - 1); }}>◀ Take it back</button>
+                  <button className="btn btn-sm" onClick={() => { setIdx(cur - 1); }}>Take it back</button>
                   <button className="btn btn-sm" onClick={() => { const pv = prev!.lines[0].pv; setLine([...line.slice(0, cur - 1), ...pv.slice(0, 1)]); setIdx(cur); }}>Play {playedCmp.better.san} instead</button>
                 </div>
               </div>
@@ -219,10 +187,6 @@ export function AnalysisBoard(p: AnalysisBoardProps) {
         {/* Engine lines */}
         {showEngine && (
           <div>
-            <div className="flex items-center justify-between">
-              <span className="label">Stockfish</span>
-              <span className="text-[11px] text-ink-400 tabular-nums flex items-center gap-1">{thinking && <Spinner />}{here ? `depth ${Math.min(here.depth, DEPTH)}` : 'thinking…'}</span>
-            </div>
             {pos.isGameOver() ? <p className="mt-1 text-sm text-ink-300">{pos.isCheckmate() ? 'Checkmate.' : 'The game is over (draw).'}</p> : (
               <div className="mt-1 space-y-1.5">
                 {lines.slice(0, 3).map((l, i) => {
@@ -231,41 +195,46 @@ export function AnalysisBoard(p: AnalysisBoardProps) {
                   return (
                     <div key={i} className="rounded-lg bg-ink-900 px-2 py-1.5">
                       <div className="flex items-start gap-2">
-                        <span className={`w-12 shrink-0 text-center rounded px-1 text-xs font-bold tabular-nums ${scoreOf(l) * (turn === 'w' ? 1 : -1) >= 0 ? 'bg-ink-100 text-ink-900' : 'bg-ink-700 text-ink-100'}`}>{ev}</span>
-                        <div className="min-w-0 flex-1 flex flex-wrap gap-x-1 text-xs font-mono leading-relaxed">
+                        <span className={`w-12 shrink-0 text-center rounded px-1 text-xs font-bold tabular-nums ${scoreOf(l) * (turn === 'w' ? 1 : -1) >= 0 ? 'bg-white text-[#262421]' : 'bg-ink-700 text-ink-100'}`}>{ev}</span>
+                        <div className="min-w-0 flex-1 flex flex-wrap gap-x-1 text-sm font-bold leading-relaxed">
                           {lineTokens(fen, ls).map((t, j) => t.move ? (
                             <button key={j} className={`hover:text-brass-300 hover:underline ${t.ply === 0 ? 'font-bold text-ink-100' : 'text-ink-200'}`} title="Play the line up to this move" onClick={() => play(l.pv.slice(0, t.ply + 1))}>{t.text}</button>
                           ) : <span key={j} className="text-ink-400">{t.text}</span>)}
                         </div>
                       </div>
-                      {i > 0 && lines[0] && <button className="mt-1 text-[11px] text-brass-300 hover:underline" onClick={() => compareLines(i)}>Why is {sanOf(fen, lines[0].pv[0])} {winPct(scoreOf(lines[0])) - winPct(scoreOf(l)) < 3 ? 'about as good as' : 'better than'} {ls[0]}?</button>}
+                      {i > 0 && lines[0] && <button className="mt-1 text-xs font-bold text-brass-300 hover:underline" onClick={() => compareLines(i)}>Why is {sanOf(fen, lines[0].pv[0])} {winPct(scoreOf(lines[0])) - winPct(scoreOf(l)) < 3 ? 'about as good as' : 'better than'} {ls[0]}?</button>}
                     </div>
                   );
                 })}
-                {!lines.length && <div className="text-sm text-ink-400 flex items-center gap-2"><Spinner /> Thinking…</div>}
+                {!lines.length && <div className="text-sm text-ink-400 flex items-center gap-2"><Spinner /> Thinking</div>}
                 {lines[0]?.pv[0] && <p className="text-xs text-ink-300"><span className="text-good font-semibold">Top move {sanOf(fen, lines[0].pv[0])}:</span> <Explained text={describeMove(fen, lines[0].pv[0], turn)} /></p>}
               </div>
             )}
           </div>
         )}
 
+
+        {gameSan && cur === 0 && <p className="text-sm text-ink-300">In the game, <b className="text-ink-100">{gameSan}</b> was played here.</p>}
+        {!line.length && <p className="text-sm text-ink-300">{p.intro ?? 'Move the pieces for both sides to test your ideas. Every move gets a grade and an explanation.'}</p>}
+        {line.length > 0 && <div className="max-h-44 overflow-y-auto rounded-lg bg-ink-900 p-1 scroll-thin"><MoveList sans={sans} current={cur - 1} classes={classes} startPly={plyOf(p.fen)} onSelect={(i) => setIdx(i + 1)} /></div>}
+
         {/* Several ways to capture the same piece */}
         {alts.map((a) => (
-          <div key={a.square} className="rounded-lg border border-ink-700 p-2 text-sm">
-            <div className="text-ink-200">You can take on <b>{a.square}</b> {a.sans.length === 2 ? 'two' : a.sans.length} ways: <span className="font-mono">{a.sans.join(', ')}</span>.</div>
+          <div key={a.square} className="rounded-lg bg-ink-900 p-3 text-sm">
+            <div className="text-ink-200">You can take on <b>{a.square}</b> {a.sans.length === 2 ? 'two' : a.sans.length} ways: <span className="font-bold">{a.sans.join(', ')}</span>.</div>
             <button className="btn btn-sm mt-1.5" disabled={cmpBusy} onClick={() => compareCandidates(a.ucis, `Taking on ${a.square}: ${a.sans.join(' or ')}?`)}>Which capture is better, and why?</button>
           </div>
         ))}
 
-        {cmpBusy && <div className="flex items-center gap-2 text-sm text-ink-400"><Spinner /> Comparing the moves with Stockfish…</div>}
+        {cmpBusy && <div className="flex items-center gap-2 text-sm text-ink-400"><Spinner /> Comparing the moves with Stockfish</div>}
         {cmp && cmp.fen === fen && (
-          <div className="rounded-xl bg-brass-500/10 ring-1 ring-brass-500/30 p-3 text-sm">
-            <div className="label !text-[10px]">{cmp.title}</div>
+          <div className="rounded-lg bg-ink-900 p-3 text-sm">
+            <div className="label">{cmp.title}</div>
             <p className="mt-1 font-semibold text-ink-100"><Explained text={cmp.c.summary} /></p>
             <ul className="mt-1 list-disc pl-5 space-y-0.5 text-ink-200">{cmp.c.reasons.map((r, i) => <li key={i}><Explained text={r} /></li>)}</ul>
             <div className="mt-2 grid grid-cols-1 gap-1 text-xs text-ink-300">
-              <div><b className="text-good">{cmp.c.better.san}</b>: <span className="font-mono">{formatLine(fen, pvToSan(fen, cmp.c.better.pv, 6))}</span></div>
-              <div><b className="text-mistake">{cmp.c.worse.san}</b>: <span className="font-mono">{formatLine(fen, pvToSan(fen, cmp.c.worse.pv, 6))}</span></div>
+              <div><b className="text-good">{cmp.c.better.san}</b>: <span className="font-bold">{formatLine(fen, pvToSan(fen, cmp.c.better.pv, 6))}</span></div>
+              <div><b className="text-mistake">{cmp.c.worse.san}</b>: <span className="font-bold">{formatLine(fen, pvToSan(fen, cmp.c.worse.pv, 6))}</span></div>
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
               <button className="btn btn-sm" onClick={() => play(cmp.c.better.pv.slice(0, 1))}>Play {cmp.c.better.san}</button>
@@ -274,8 +243,9 @@ export function AnalysisBoard(p: AnalysisBoardProps) {
           </div>
         )}
 
-      </div>
-    </div>
+          </div>}
+        </Panel>
+      } />
   );
 }
 

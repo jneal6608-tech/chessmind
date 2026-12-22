@@ -113,5 +113,5 @@ function statusOf(s: WeaknessStat, n: number): Status {
 }
 
 export const STATUS_LABEL: Record<Status, string> = {
-  recurring: 'Recurring', developing: 'Developing', improving: 'Improving', one_time: 'One-time', none: '—',
+  recurring: 'Recurring', developing: 'Developing', improving: 'Improving', one_time: 'One-time', none: '–',
 };

@@ -288,7 +288,7 @@ export function Solver({ ex, mode, theme, onDone, onNext, title, icon = 'puzzle'
           {lastText && (
             <div className="mt-2 flex items-start gap-2 rounded-lg bg-ink-900 px-3 py-2 text-sm">
               <div className="min-w-0 flex-1"><span className="label !text-[10px] block">Their last move</span><span className="font-semibold text-ink-100">{lastText.san}</span> <span className="text-ink-300"><Explained text={lastText.words.replace(/^They /, 'they ')} /></span></div>
-              <button className="btn btn-sm shrink-0" disabled={replaying || step > 0 || fen !== ex.fen} onClick={replayLast}>↺ Replay it</button>
+              <button className="btn btn-sm shrink-0" disabled={replaying || step > 0 || fen !== ex.fen} onClick={replayLast}><Icon name="retry" size={18} />Replay it</button>
             </div>
           )}
           <CoachSays className="mt-3" mood={coachMood(state, hints)}>

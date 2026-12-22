@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useEffect, type CSSProperties, type ReactNode } from 'react';
 import { Icon, type IconName } from './Icon';
 
 export function Page({ title, subtitle, actions, icon, children }: { title: string; subtitle?: ReactNode; actions?: ReactNode; icon?: IconName; children: ReactNode }) {
@@ -16,11 +16,11 @@ export function Page({ title, subtitle, actions, icon, children }: { title: stri
   );
 }
 /** The Chess.com-style working screen: board (with optional bars above and below) and a panel beside it. */
-export function BoardLayout({ board, panel, above, below }: { board: ReactNode; panel: ReactNode; above?: ReactNode; below?: ReactNode }) {
+export function BoardLayout({ board, panel, above, below, phoneBoard = true }: { board: ReactNode; panel: ReactNode; above?: ReactNode; below?: ReactNode; /** false: a phone shows only the panel. */ phoneBoard?: boolean }) {
   const x = 2.5 + (above ? 2.75 : 0) + (below ? 2.75 : 0);
   return (
-    <div className="bl fade-in" style={{ '--bl-x': `${x}rem` } as CSSProperties}>
-      <div className="bl-board">{above}{board}{below}</div>
+    <div className={`bl fade-in ${phoneBoard ? '' : 'max-lg:pt-3'}`} style={{ '--bl-x': `${x}rem` } as CSSProperties}>
+      <div className={`bl-board ${phoneBoard ? '' : 'max-lg:hidden'}`}>{above}{board}{below}</div>
       {panel}
     </div>
   );
@@ -93,6 +93,26 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
     </div>
   );
 }
+/** An on/off switch with a label. */
+export function Toggle({ on, onChange, label, sub, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; sub?: string; disabled?: boolean }) {
+  return (
+    <button role="switch" aria-checked={on} disabled={disabled} className="flex w-full items-center gap-3 rounded py-1.5 text-left disabled:opacity-50" onClick={() => onChange(!on)}>
+      <span className="min-w-0 flex-1"><span className="block text-sm font-bold">{label}</span>{sub && <span className="block text-xs text-ink-300">{sub}</span>}</span>
+      <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${on ? 'bg-brass-500' : 'bg-ink-600'}`}><span className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-all ${on ? 'left-5' : 'left-1'}`} /></span>
+    </button>
+  );
+}
+/** Page tabs: a row under the title that scrolls sideways on a phone. */
+export function Tabs({ tabs, tab, onTab }: { tabs: readonly { value: string; label: string; icon?: IconName }[]; tab: string; onTab: (v: string) => void }) {
+  // On a phone the row scrolls: keep the chosen tab in view.
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { const box = ref.current, b = box?.querySelector<HTMLElement>('[aria-selected="true"]'); if (box && b) box.scrollLeft = b.offsetLeft - (box.clientWidth - b.offsetWidth) / 2; }, [tab]);
+  return (
+    <div ref={ref} role="tablist" className="relative scroll-thin mb-4 flex gap-1 overflow-x-auto rounded-lg bg-ink-900 p-1">
+      {tabs.map((t) => <button key={t.value} role="tab" aria-selected={t.value === tab} onClick={() => onTab(t.value)} className={`flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3.5 py-2 text-sm font-bold sm:flex-1 ${t.value === tab ? 'bg-ink-700 text-white' : 'text-ink-300 hover:text-ink-100'}`}>{t.icon && <Icon name={t.icon} size={20} />}{t.label}</button>)}
+    </div>
+  );
+}
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   useEffect(() => {
     if (!open) return;
@@ -133,5 +153,5 @@ export function resultFor(result: string, color: 'w' | 'b'): 'win' | 'loss' | 'd
 export function ResultBadge({ result, color }: { result: string; color: 'w' | 'b' }) {
   const r = resultFor(result, color);
   const cls = r === 'win' ? 'bg-good/15 text-good ring-good/30' : r === 'loss' ? 'bg-blunder/15 text-blunder ring-blunder/30' : 'bg-ink-600/40 text-ink-200 ring-ink-500/40';
-  return <span className={`inline-flex w-14 justify-center rounded-md px-2 py-0.5 text-xs font-bold ring-1 ${cls}`}>{r === 'none' ? '—' : r.toUpperCase()}</span>;
+  return <span className={`inline-flex w-14 justify-center rounded-md px-2 py-0.5 text-xs font-bold ring-1 ${cls}`}>{r === 'none' ? '–' : r.toUpperCase()}</span>;
 }

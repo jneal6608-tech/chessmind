@@ -1,6 +1,9 @@
 // TRAIN: every trainer in one place, each with your rating on it.
-import { useMemo, useState } from 'react';
-import { Page, Card, Spinner, Segmented, Empty } from '../ui/common';
+import { useMemo, useState, type ReactNode } from 'react';
+import { MiniBoard } from '../ui/MiniBoard';
+import { Icon, type IconName } from '../ui/Icon';
+import { CoachSays } from '../ui/Coach';
+import { Page, Spinner, Segmented, Empty } from '../ui/common';
 import { useAppData, type AppData } from '../services/data';
 import { useCoach } from '../services/coach';
 import { Tile } from '../ui/coachUi';
@@ -35,44 +38,46 @@ export function TrainPage({ route }: { route: string[] }) {
     case 'finish': return <FinishHold data={data} mode="finish" />;
     case 'hold': return <FinishHold data={data} mode="hold" />;
   }
-  const r = (k: string) => coach.skills.core.find((s) => s.key === k)?.rating ?? '—';
+  const r = (k: string) => coach.skills.core.find((s) => s.key === k)?.rating ?? null;
   const tr = themeRatings(data.attempts, coach.skills.anchor.rating);
   const due = data.exercises.filter((e) => { const c = data.cards.get(e.id); return c && c.due <= Date.now(); }).length;
+  const T = (icon: IconName, title: string, sub: string, path: string, value?: number | string | null) => <Tile key={title} icon={icon} title={title} sub={sub} value={value ?? undefined} onClick={() => go(path)} />;
+  const top = coach.weaknesses[0];
   return (
-    <Page title="Train" subtitle="Every trainer, with your rating on it. Ratings come from your games and your training; they update after every answer.">
-      <h2 className="label mb-2">From your games</h2>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Tile accent icon="🎯" title="Your weak spots" sub={coach.weaknesses[0] ? `Now: ${coach.weaknesses[0].title}` : 'Built from your mistakes'} onClick={() => go(coach.weaknesses[0]?.action.path ?? 'training/session/weakness')} />
-        <Tile icon="🔁" title="Your mistakes" sub="Every serious mistake becomes a position to solve." onClick={() => go('training/session/mistakes')} />
-        <Tile icon="🧠" title="Reviews due" sub="Spaced repetition." value={due} onClick={() => go('training/session/review')} />
-        <Tile icon="📅" title="Daily challenge" sub="A short mixed session for today." onClick={() => go('training/session/daily')} />
-        <Tile icon="🏁" title="Finish what you started" sub="Winning positions from your games: convert them vs Stockfish." value={r('conversion')} onClick={() => go('train/finish')} />
-        <Tile icon="🛡️" title="Hold the fort" sub="Worse positions from your games: save them vs Stockfish." value={r('defense')} onClick={() => go('train/hold')} />
-        <Tile icon="🧬" title="Mistake DNA" sub={coach.habits[0] ? coach.habits[0].name : 'Your personal habits'} onClick={() => go(coach.habits[0] ? `training/session/habit/${coach.habits[0].id}` : 'progress/dna')} />
-        <Tile icon="🗺️" title="Board map drills" sub="Positions from your weakest squares, files and wings." onClick={() => go('progress/map')} />
+    <Page title="Train" icon="target" subtitle="Every trainer, with your rating on it. Ratings come from your games and your training, and move after every answer.">
+      <div className="card mb-6 flex flex-wrap items-center gap-4 p-4 sm:p-5">
+        <div className="min-w-0 flex-1 basis-72"><CoachSays size={64} text={top ? `Start here: ${top.title}. ${top.detail}` : 'Play or sync a few games and I will build training from your own mistakes. Until then, pick anything below.'} /></div>
+        <button className="btn btn-primary btn-lg w-full sm:w-auto" onClick={() => go(top?.action.path ?? 'training/session/weakness')}>{top ? 'Train my weak spot' : 'Start training'}</button>
       </div>
-      <h2 className="label mb-2 mt-6">Skills</h2>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Tile icon="🧩" title="Puzzles" sub="Rated, Rush, Pressure cooker, themes" value={coach.puzzles.rating} onClick={() => go('puzzles')} />
-        <Tile icon="🪵" title="Woodpecker cycles" sub="One set, solved again and again, faster each time" onClick={() => go('train/woodpecker')} />
-        <Tile icon="🧮" title="Calculation" sub="Visualise the line, count the exchange" value={r('calculation')} onClick={() => go('train/visualize')} />
-        <Tile icon="✨" title="Imagination" sub="Brilliant hunt, candidate storm, what do they want…" value={r('imagination')} onClick={() => go('train/imagination')} />
-        <Tile icon="👁️" title="Board vision" sub="Coordinates, memory, loose pieces, knight routes" value={r('vision')} onClick={() => go('train/vision')} />
-        <Tile icon="🔤" title="Chess language" sub={`Level ${coach.language.level}: ${coach.language.label}`} value={coach.language.rating ?? '—'} onClick={() => go('train/language')} />
-        <Tile icon="🤔" title="Thinking trainer" sub="Candidates, then their best reply" value={tr.think ?? '—'} onClick={() => go('train/think')} />
-        <Tile icon="🙈" title="Blindfold ladder" sub="Puzzles with the pieces fading" onClick={() => go('train/blind')} />
-        <Tile icon="♔" title="Endgames" sub="Theory positions to play out, endgame tactics" value={r('endgame')} onClick={() => go('train/endgames')} />
-      </div>
-      <h2 className="label mb-2 mt-6">Openings and lessons</h2>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Tile icon="📖" title="Openings" sub="Recommended for you, your lines, courses" value={r('opening')} onClick={() => go('openings')} />
-        <Tile icon="📘" title="Lessons" sub="32 guided lessons with board challenges" onClick={() => go('learn')} />
-        <Tile icon="🏆" title="Monthly exam" sub="Benchmark every skill once a month" onClick={() => go('exam')} />
-        <Tile icon="🎬" title="Weekly film" sub="Your highlights and report card" onClick={() => go('film')} />
-      </div>
+      <Group title="Mind and board">
+        {T('eye', 'Board vision', 'Coordinates, memory, loose pieces, knight routes', 'train/vision', r('vision'))}
+        {T('spark', 'Imagination', 'Brilliant hunt, candidate storm, what do they want', 'train/imagination', r('imagination'))}
+        {T('calc', 'Calculation', 'See the line in your head, count the captures', 'train/visualize', r('calculation'))}
+        {T('brain', 'Thinking trainer', 'Your candidates, then their best reply', 'train/think', tr.think)}
+        {T('blind', 'Blindfold ladder', 'Puzzles while the pieces fade', 'train/blind')}
+        {T('letters', 'Chess language', `Level ${coach.language.level}: ${coach.language.label}`, 'train/language', coach.language.rating)}
+      </Group>
+      <Group title="From your games">
+        {T('retry', 'Your mistakes', 'Every serious mistake becomes a position to solve', 'training/session/mistakes')}
+        {T('cycle', 'Reviews due', 'Missed positions come back until they stick', 'training/session/review', due)}
+        {T('flag', 'Finish what you started', 'Winning positions from your games: win them now', 'train/finish', r('conversion'))}
+        {T('shield', 'Hold the fort', 'Worse positions from your games: save them', 'train/hold', r('defense'))}
+        {T('dna', 'Mistake DNA', coach.habits[0] ? coach.habits[0].name : 'Your personal habits', coach.habits[0] ? `training/session/habit/${coach.habits[0].id}` : 'progress/dna')}
+        {T('map', 'Board map drills', 'Your weakest squares, files and wings', 'progress/map')}
+        {T('nemesis', 'Nemesis bots', 'They steer into your worst openings', 'play/nemesis')}
+        {T('film', 'Weekly film', 'Your highlights and report card', 'film')}
+      </Group>
+      <Group title="Tactics, endgames and tests">
+        {T('puzzle', 'Puzzles', 'Rated, Rush, Pressure cooker, themes', 'puzzles', coach.puzzles.rating)}
+        {T('calendar', 'Daily challenge', 'A short mixed session for today', 'training/session/daily')}
+        {T('cycle', 'Woodpecker cycles', 'One set, again and again, faster each time', 'train/woodpecker')}
+        {T('king', 'Endgames', 'Play out the positions everyone should know', 'train/endgames', r('endgame'))}
+        {T('trophy', 'Monthly exam', 'Test every skill once a month', 'exam')}
+      </Group>
     </Page>
   );
 }
+const Group = ({ title, children }: { title: string; children: ReactNode }) => <section className="mb-6"><h2 className="mb-2 text-lg font-extrabold">{title}</h2><div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{children}</div></section>;
 
 function Endgames({ data }: { data: AppData }) {
   const [sel, setSel] = useState<string | null>(null);
@@ -81,27 +86,20 @@ function Endgames({ data }: { data: AppData }) {
   if (ex) return <Solver ex={ex} mode="endgame" title={ex.title} icon="king" back={() => setSel(null)} onNext={() => setSel(null)} />;
   const solved = new Set(data.attempts.filter((a) => a.success).map((a) => a.exerciseId));
   return (
-    <Page title="Endgames" subtitle="Theory positions every strong player knows. Play them out against Stockfish until the goal is reached: win or hold the draw.">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <Page title="Endgames" icon="king" subtitle="Positions every strong player knows. Play them against Stockfish until you reach the goal."
+      actions={<><button className="btn" onClick={() => go('training/session/endgame')}>Mixed session</button><button className="btn" onClick={() => go('training/session/egtactics')}>Tactics and studies</button><button className="btn" onClick={() => go('learn/cat/Endgames')}>Lessons</button></>}>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
         {THEORY_ENDGAMES.map((t) => {
-          const id = `theory-${t.id}`;
-          const k = endgameKind(t.fen);
+          const id = `theory-${t.id}`, k = endgameKind(t.fen);
           return (
-            <button key={t.id} onClick={() => setSel(id)} className="card-hi p-4 text-left hover:border-brass-600">
-              <div className="flex justify-between"><span className="font-semibold">{t.title}</span><span>{solved.has(id) ? '⭐' : ''}</span></div>
-              <div className="text-xs text-ink-400">{t.goal === 'win' ? 'Win it' : 'Hold the draw'} · ~{t.rating}{k ? ` · ${k.label}` : ''}</div>
-              <p className="mt-2 text-xs text-ink-300 line-clamp-3">{t.idea}</p>
+            <button key={t.id} onClick={() => setSel(id)} className="card flex flex-col overflow-hidden text-left">
+              <MiniBoard fen={t.fen} orientation={t.fen.split(' ')[1] === 'b' ? 'black' : 'white'} coords={false} theme={data.settings.boardTheme} />
+              <span className="block p-3"><span className="flex items-start justify-between gap-2 font-extrabold leading-tight">{t.title}{solved.has(id) && <Icon name="check" size={20} />}</span>
+                <span className="mt-1 block text-xs text-ink-300">{t.goal === 'win' ? 'Win it' : 'Hold the draw'}, about {t.rating}{k ? `. ${k.label}` : ''}</span></span>
             </button>
           );
         })}
       </div>
-      <Card className="mt-5" title="More">
-        <div className="flex flex-wrap gap-2">
-          <button className="btn" onClick={() => go('training/session/endgame')}>Mixed endgame session</button>
-          <button className="btn" onClick={() => go('training/session/egtactics')}>Endgame tactics &amp; studies</button>
-          <button className="btn" onClick={() => go('learn/cat/Endgames')}>Endgame lessons</button>
-        </div>
-      </Card>
     </Page>
   );
 }
