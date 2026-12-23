@@ -47,6 +47,11 @@ describe('why the other move is better', () => {
     const r = whyBetter(fen, cand(fen, 500, ['d1d4', 'e8f7']), cand(fen, 380, ['d1f3', 'g6g5']));
     expect(r.full).not.toMatch(/in danger/);
   });
+  it('does not blame your move for an answer the best move allows too', () => {
+    const fen = 'r1bqkb1r/pp3ppp/2n2n2/4p1N1/2B5/8/PPPP1PPP/RNBQK2R b KQkq - 1 8';
+    const r = whyBetter(fen, cand(fen, -2, ['f8c5', 'c4f7', 'e8e7']), cand(fen, -131, ['c8g4', 'c4f7', 'e8e7']));
+    expect(r.kind).not.toBe('reply');
+  });
   it('compares what two trades win', () => {
     // The rook can take a pawn or a free knight.
     const fen = '6k1/5ppp/8/1p1R2n1/8/8/5PPP/6K1 w - - 0 1';

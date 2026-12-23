@@ -115,7 +115,7 @@ export function CoachPage({ fenParam }: { fenParam?: string }) {
   const undo = () => { setMoves(moves.slice(0, -1)); setArrows([]); };
   return (
     <BoardLayout
-      board={<div className="flex w-full gap-1.5 lg:gap-2">
+      board={<div className="flex w-full gap-1.5 wide:gap-2">
         {live && <EvalBar cp={evalW} flipped={flip} />}
         <div className="min-w-0 flex-1"><Board fen={fen} orientation={flip ? 'black' : 'white'} movable="both" onMove={(u) => { setMoves([...moves, u]); setArrows([]); if (talk) void commentOn(fen, u); }}
           lastMove={moves.length ? [moves[moves.length - 1].slice(0, 2), moves[moves.length - 1].slice(2, 4)] : undefined} arrows={arrows.length ? arrows : lines[0] && live ? [{ from: lines[0].pv[0].slice(0, 2), to: lines[0].pv[0].slice(2, 4), color: 'blue' }] : []}

@@ -395,7 +395,7 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
               {live.setup.coach && !live.over && fb && ['blunder', 'mistake', 'inaccuracy'].includes(fb.cls) && live.setup.takebacks && <button className="btn btn-sm" onClick={() => { const u = fb.bestUci; takeback(); setTimeout(() => setHint([{ from: u.slice(0, 2), to: u.slice(2, 4), color: 'green' }]), 50); }}><Icon name="retry" size={18} />Retry this move</button>}
               {live.setup.blind && !live.over ? <button className="btn btn-sm" onPointerDown={() => setPeek(true)} onPointerUp={() => setPeek(false)} onPointerLeave={() => setPeek(false)}><Icon name="eye" size={18} />Hold to see the pieces</button> : null}
               {live.book && <BookPanel live={live} why={why} whyBusy={whyBusy} onWhy={explainDeviation} />}
-              <div className="max-h-56 overflow-hidden rounded lg:max-h-none"><div className="h-40 lg:h-auto"><MoveList sans={sans} current={viewPly ?? lastPly} onSelect={(i) => setViewPly(i === lastPly ? null : i)} startPly={fenOf([], live.startFen).turn() === 'b' ? 1 : 0} /></div></div>
+              <div className="max-h-56 overflow-hidden rounded wide:max-h-none"><div className="h-40 wide:h-auto"><MoveList sans={sans} current={viewPly ?? lastPly} onSelect={(i) => setViewPly(i === lastPly ? null : i)} startPly={fenOf([], live.startFen).turn() === 'b' ? 1 : 0} /></div></div>
               {!live.over && <button className="btn btn-sm btn-ghost" onClick={() => setConfirm('abandon')}>Leave this game</button>}
               {live.takebacks > 0 && <p className="text-xs text-ink-300">Help used: {live.takebacks}</p>}
             </div>

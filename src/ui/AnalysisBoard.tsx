@@ -148,7 +148,7 @@ export function AnalysisBoard(p: AnalysisBoardProps) {
   const [tab, setTab] = useState('analysis');
   return (
     <BoardLayout
-      board={<div className="flex w-full gap-1.5 lg:gap-2">
+      board={<div className="flex w-full gap-1.5 wide:gap-2">
         {showEngine && <EvalBar cp={evalWhite} flipped={flip} thinking={thinking} />}
         <div className="min-w-0 flex-1"><Board fen={fen} orientation={flip ? 'black' : 'white'} movable="both" onMove={(u) => play([u])}
           lastMove={lastMove ? [lastMove.slice(0, 2), lastMove.slice(2, 4)] : undefined} arrows={arrows} theme={p.theme} coords={p.coords}

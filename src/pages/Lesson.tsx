@@ -119,7 +119,7 @@ function Flow({ l, p, data, coach }: { l: LessonRef; p: Principle; data: AppData
   }
   return (
     <BoardLayout
-      board={<div className="p-2 lg:p-0"><VideoPlayer key={videos[vid].id} v={videos[vid]} autoplay={auto} /></div>}
+      board={<div className="p-2 wide:p-0"><VideoPlayer key={videos[vid].id} v={videos[vid]} autoplay={auto} /></div>}
       panel={(
         <Panel {...head} footer={<button className="btn btn-primary btn-lg w-full" onClick={() => setStage('learn')}>Start the lesson</button>}>
           <div className="text-xs font-bold text-ink-300">{course.title}</div>

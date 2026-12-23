@@ -59,7 +59,8 @@ export function whyBetter(fen: string, best: Candidate, mine: Candidate): Why {
   }
   // Their answer does something it could not do after the best move.
   const back = !!start.get(mine.uci.slice(2, 4) as Square) && reply?.slice(2, 4) === mine.uci.slice(2, 4); // just taking back
-  if (reply && !back) {
+  const either = !!reply && bestAfter.moves({ verbose: true }).some((x) => x.lan === reply) && moveGain(bestAfter.fen(), reply) >= moveGain(mineAfter.fen(), reply); // it works against both moves
+  if (reply && !back && !either) {
     const t = tactic(mineAfter.fen(), reply, me);
     if (t && moveGain(mineAfter.fen(), reply) >= 1) return { kind: 'reply', tease: `Then ${replySan} ${t}.`, full: `After ${M}, ${replySan} ${t}. ${B} avoids that.` };
   }

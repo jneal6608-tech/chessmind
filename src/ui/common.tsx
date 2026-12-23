@@ -1,4 +1,4 @@
-import { useRef, useEffect, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, useRef, useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { Icon, type IconName } from './Icon';
 
 export function Page({ title, subtitle, actions, icon, children }: { title: string; subtitle?: ReactNode; actions?: ReactNode; icon?: IconName; children: ReactNode }) {
@@ -15,19 +15,41 @@ export function Page({ title, subtitle, actions, icon, children }: { title: stri
     </div>
   );
 }
-/** The Chess.com-style working screen: board (with optional bars above and below) and a panel beside it. */
-export function BoardLayout({ board, panel, above, below, phoneBoard = true }: { board: ReactNode; panel: ReactNode; above?: ReactNode; below?: ReactNode; /** false: a phone shows only the panel. */ phoneBoard?: boolean }) {
-  const x = 2.5 + (above ? 2.75 : 0) + (below ? 2.75 : 0);
+/** Room for board and panel side by side (same number as "wide" in index.css). */
+const WIDE = '(min-width: 700px)';
+export function useWide() {
+  return useSyncExternalStore((f) => { const m = matchMedia(WIDE); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, () => matchMedia(WIDE).matches);
+}
+const CoachSlot = createContext<ReactNode>(null);
+/** The Chess.com-style working screen: board (with optional bars above and below) and a panel beside it.
+ *  `coach` stays in view: at the top of the panel when there is room, above the board on a phone. */
+export function BoardLayout({ board, panel, above, below, coach, phoneBoard = true }: { board: ReactNode; panel: ReactNode; above?: ReactNode; below?: ReactNode; coach?: ReactNode; /** false: a phone shows only the panel. */ phoneBoard?: boolean }) {
+  const wide = useWide();
+  const x = (above ? 2.75 : 0) + (below ? 2.75 : 0);
   return (
-    <div className={`bl fade-in ${phoneBoard ? '' : 'max-lg:pt-3'}`} style={{ '--bl-x': `${x}rem` } as CSSProperties}>
-      <div className={`bl-board ${phoneBoard ? '' : 'max-lg:hidden'}`}>{above}{board}{below}</div>
-      {panel}
+    <CoachSlot.Provider value={wide ? coach : null}>
+      {!wide && coach && <div className="bl-top">{coach}</div>}
+      <div className={`bl fade-in ${!wide && !phoneBoard ? 'pt-3' : ''}`} style={{ '--bl-x': `calc(${x}rem + 2 * var(--gap, .75rem))` } as CSSProperties}>
+        {(wide || phoneBoard) && <div className="bl-board">{above}{board}{below}</div>}
+        {panel}
+      </div>
+    </CoachSlot.Provider>
+  );
+}
+/** Everything longer than the coach's one line: folded away until you ask for it. */
+export function More({ label = 'More', children, className = '' }: { label?: string; children: ReactNode; className?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={className}>
+      <button className="btn btn-sm btn-ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Less' : label}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" className={open ? 'rotate-180' : ''} aria-hidden><path d="M5 9l7 7 7-7" /></svg></button>
+      {open && <div className="mt-2 space-y-2">{children}</div>}
     </div>
   );
 }
 export interface PanelTab { id: string; label: string; icon?: IconName }
 export function Panel({ title, icon, back, right, tabs, tab, onTab, footer, actions, children }: { title?: ReactNode; icon?: IconName; back?: string | (() => void); right?: ReactNode; tabs?: PanelTab[]; tab?: string; onTab?: (id: string) => void; footer?: ReactNode; /** Main buttons: under the footer on a computer, above the content on a phone. */ actions?: ReactNode; children: ReactNode }) {
   const arrow = <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg>;
+  const coach = useContext(CoachSlot);
   return (
     <section className="bl-panel">
       {title !== undefined && (
@@ -40,6 +62,7 @@ export function Panel({ title, icon, back, right, tabs, tab, onTab, footer, acti
         </div>
       )}
       {tabs && <div className="bl-tabs" role="tablist">{tabs.map((t) => <button key={t.id} role="tab" aria-selected={t.id === tab} className="bl-tab" onClick={() => onTab?.(t.id)}>{t.icon && <Icon name={t.icon} size={20} />}<span className="truncate max-w-full">{t.label}</span></button>)}</div>}
+      {coach && <div className="bl-coach">{coach}</div>}
       {actions && <div className="bl-actions">{actions}</div>}
       <div className="bl-body">{children}</div>
       {footer && <div className="bl-foot">{footer}</div>}

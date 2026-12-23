@@ -205,8 +205,8 @@ function Solve({ data, coach, kind }: { data: AppData; coach: CoachState; kind: 
       panel={(
         <Panel title={kind.title} icon={pressure ? 'timer' : kind.opening ? 'book' : 'puzzle'} back={kind.back ?? 'puzzles'} right={kind.themes || kind.opening ? <span className="text-sm tabular-nums text-ink-300">{ok}/{marks.length}</span> : undefined}
           footer={res ? (
-            <div className="flex gap-2 lg:block lg:space-y-2">
-              <button className="btn btn-primary btn-lg flex-1 lg:w-full" onClick={() => void next()}>Next<span className="hidden lg:inline">puzzle</span></button>
+            <div className="flex gap-2 wide:block wide:space-y-2">
+              <button className="btn btn-primary btn-lg flex-1 wide:w-full" onClick={() => void next()}>Next<span className="hidden wide:inline">puzzle</span></button>
               <div className="flex gap-2">
                 {!res.success && <button className="btn flex-1" onClick={() => setAgain((k) => k + 1)}>Try again</button>}
                 <button className="btn flex-1" onClick={() => go(`analysis/${encodeURIComponent(ex!.fen)}`)}>Analyse</button>

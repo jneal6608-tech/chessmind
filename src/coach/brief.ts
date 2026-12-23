@@ -194,7 +194,7 @@ export function gameSummary(o: { won: boolean | null; acc: number; oppAcc: numbe
   const n = (k: number, w: string) => `${k} ${w}${k === 1 ? '' : 's'}`;
   const first = o.won === true ? (o.acc >= o.oppAcc ? 'Nice win!' : 'You won, but they gave you chances.')
     : o.won === false ? (o.acc > o.oppAcc ? 'Tough loss. You played better, but one moment decided it.' : 'You lost this one. Let\'s learn from it.') : 'A hard-fought draw.';
-  const next = o.blunders ? `Let's look at your ${n(o.blunders, 'blunder')}.` : o.misses ? `You missed ${o.misses === 1 ? 'one big chance' : `${o.misses} big chances`}.`
+  const next = o.blunders ? o.blunders === 1 ? 'One blunder is worth a look.' : `Let's look at your ${n(o.blunders, 'blunder')}.` : o.misses ? `You missed ${o.misses === 1 ? 'one big chance' : `${o.misses} big chances`}.`
     : o.brilliant ? 'You found a brilliant move!' : o.worstPhase ? `Your ${o.worstPhase} needs the most work.` : o.great ? `You found ${n(o.great, 'great move')}.` : 'Very clean play.';
   return { text: `${first} ${next}`, mood: o.won ? (o.blunders ? 'happy' : 'cool') : o.blunders >= 2 ? 'concerned' : 'thinking' };
 }
