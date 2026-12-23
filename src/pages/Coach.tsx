@@ -6,21 +6,23 @@ import { useEffect, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Board } from '../ui/Board';
 import { EvalBar } from '../ui/EvalBar';
-import { Page, BoardLayout, Panel, Spinner, Toggle } from '../ui/common';
+import { Page, BoardLayout, Panel, More, Spinner, Toggle } from '../ui/common';
 import { CoachSays } from '../ui/Coach';
 import { useAppData } from '../services/data';
 import { coachEngine } from '../engine/browser';
 import { scoreOf, formatScore, type EvalLine } from '../engine/uci';
-import { answer } from '../coach/assistant';
+import { answer, extractMove } from '../coach/assistant';
+import { judge, whyBetter } from '../coach/better';
+import { ideaShort } from '../coach/brief';
 import { tryIdea } from '../coach/teach';
 import { levelFor } from '../coach/explain';
 import { apiKey } from '../store/settings';
 import { chats } from '../store/db';
-import { tryMove, pvToSan, formatLine, START_FEN, uid, isSanePosition } from '../chess/util';
+import { tryMove, sanOf, pvToSan, formatLine, START_FEN, uid, isSanePosition } from '../chess/util';
 import { WEAKNESS } from '../training/themes';
 import type { Arrow } from '../ui/Board';
 
-interface Msg { role: 'user' | 'assistant'; text: string; fen?: string; source?: string }
+interface Msg { role: 'user' | 'assistant'; text: string; more?: string; fen?: string; source?: string }
 
 export function CoachPage({ fenParam }: { fenParam?: string }) {
   const [data] = useAppData();
@@ -72,10 +74,13 @@ export function CoachPage({ fenParam }: { fenParam?: string }) {
     setBusy(true);
     try {
       const v = await tryIdea(coachEngine, before, u, level);
-      const lines = [v.headline, v.reason, '', 'What happens next:', ...v.story.map((st, i) => `${i + 1}. ${st.text}`), `Result: ${v.result}.`];
+      const lines = ['What happens next:', ...v.story.map((st, i) => `${i + 1}. ${st.text}`), `Result: ${v.result}.`];
       if (v.compare && !v.compare.equal) lines.push('', `Why ${v.compare.better.san} is better:`, ...v.compare.reasons.map((r) => `- ${r}`));
       if (v.better) lines.push('', `Better was ${v.better.san}:`, ...v.better.story.slice(0, 4).map((st, i) => `${i + 1}. ${st.text}`), `Result: ${v.better.result}.`);
-      setMsgs((m) => [...m, { role: 'assistant', text: lines.join('\n'), source: 'Move check (Stockfish)' }]);
+      const san = sanOf(before, u);
+      const text = v.compare && !v.compare.equal && v.compare.worse.uci === u
+        ? `${judge(v.compare.better.cp, v.compare.worse.cp) === 'bad' ? `${san} is not good.` : `${san} is good, but there is a better move.`} ${whyBetter(before, v.compare.better, v.compare.worse).full}` : `${san} is a good move. ${ideaShort(before, u, true)}`;
+      setMsgs((m) => [...m, { role: 'assistant', text, more: lines.join('\n'), source: 'Move check (Stockfish)' }]);
     } catch { /* position changed */ } finally { setBusy(false); }
   }
 
@@ -86,18 +91,21 @@ export function CoachPage({ fenParam }: { fenParam?: string }) {
     setMsgs(next); setInput(''); setBusy(true);
     coachEngine.stop();
     try {
-      let text: string, source: string;
+      let text: string, source: string, more: string | undefined;
       if (useClaude) {
         const profileText = data!.profile.top.map((w) => `- ${w.label} (${w.status}, ${w.incidents} incidents): ${WEAKNESS[w.key]?.lesson}`).join('\n');
         const { askClaude } = await import('../coach/llm'); // the Anthropic SDK loads only when used
         text = await askClaude(key!, data!.settings.aiModel, coachEngine, { fen, level, rating: data!.strength.rating, profileText }, msgs.map((m) => ({ role: m.role, text: m.text })), q);
         source = 'Claude + Stockfish';
       } else {
-        const r = await answer(coachEngine, fen, q, level);
-        text = r.text; source = 'Built-in coach (Stockfish)';
+        // "Was Nf3 a good move?" is about the position before it.
+        const before = lastMoveSan && q.includes(lastMoveSan) && !extractMove(c, q);
+        const p = new Chess(root); for (const m of moves.slice(0, -1)) tryMove(p, m);
+        const r = await answer(coachEngine, before ? p.fen() : fen, q, level);
+        text = r.text; more = r.more; source = 'Built-in coach (Stockfish)';
         setArrows((r.arrows ?? []).map((a) => ({ from: a.from, to: a.to, color: a.color as Arrow['color'] })));
       }
-      const all = [...next, { role: 'assistant' as const, text, source }];
+      const all = [...next, { role: 'assistant' as const, text, more, source }];
       setMsgs(all);
       await chats.put({ id: threadId, title: q.slice(0, 60), fen: root, updated: Date.now(), messages: all.map(({ role, text: t, fen: f }) => ({ role, text: t, fen: f })) });
     } catch (e) {
@@ -131,10 +139,10 @@ export function CoachPage({ fenParam }: { fenParam?: string }) {
             </form>
           </div>}>
           {tab === 'chat' ? <div className="space-y-3">
-            <CoachSays size={56} text={`Play out any position on the board, then ask me about it: the best move, what your opponent threatens, the plan, or whether a move works. ${talk ? 'I also comment on every move you play.' : ''}`} />
+            <CoachSays size={48} text={"Set up a position and ask me about it. What's the best move? What do they threaten?"} />
             {msgs.map((m, i) => m.role === 'user'
               ? <div key={i} className="flex justify-end"><div className="max-w-[85%] rounded-lg bg-[#45753c] px-3.5 py-2.5 text-sm text-white">{m.text}</div></div>
-              : <CoachSays key={i} size={40}><span className="block whitespace-pre-wrap"><Explained text={m.text} /></span></CoachSays>)}
+              : <CoachSays key={i} size={40}><span className="block whitespace-pre-wrap"><Explained text={m.text} /></span>{m.more && <More className="mt-1"><span className="block whitespace-pre-wrap text-sm"><Explained text={m.more} /></span></More>}</CoachSays>)}
             {busy && <div className="flex items-center gap-2 text-sm text-ink-300"><Spinner /> Thinking</div>}
             <div className="flex flex-wrap gap-1.5">{suggestions.map((s) => <button key={s} className="btn btn-sm" disabled={busy} onClick={() => ask(s)}>{s}</button>)}</div>
             <div ref={endRef} />

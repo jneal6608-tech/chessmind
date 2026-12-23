@@ -131,6 +131,8 @@ export function ideaShort(fen: string, uci: string, mine: boolean): string {
     const q = PIECE_NAME[mv.captured];
     return say(!before.attackers(mv.to, them).length ? `This takes a ${q} for free.` : q === p ? `This trades ${p}s.` : `This trades your ${p} for a ${q}.`);
   }
+  // A pawn step inside your own half is about the centre, not about space.
+  if (x?.key === 'space' && centreStep(mv.color, mv.to)) return say('This fights for the centre.');
   if (x && IDEA[x.key]) return say(IDEA[x.key](p));
   if (c.isCheck()) return say('This check makes them respond.');
   if (mv.piece === 'p' && /[cdef]/.test(mv.to[0]) && /[3456]/.test(mv.to[1])) return say('This fights for the centre.');
@@ -141,6 +143,9 @@ export function ideaShort(fen: string, uci: string, mine: boolean): string {
 }
 
 /** What the better move was for, said without naming it. */
+/** A c-f pawn step that stays in your own half: about the centre, not about space. */
+export const centreStep = (color: string, to: string) => /[cdef]/.test(to[0]) && (color === 'w' ? to[1] <= '4' : to[1] >= '5');
+
 export const INSTEAD: Record<string, string> = {
   stops_threat: 'This leaves their threat on the board.', castle: 'Getting your king safe was more important.', develop: 'Bringing out a new piece was more useful.',
   outpost: 'One of your pieces had a much stronger square.', open_file: 'Your rook had an open line to use.', seventh: 'Your rook could have reached their pawns.',
@@ -179,7 +184,7 @@ function trouble(m: MoveAnalysis): string {
   const rest = was >= 100 ? 'gives away some of your lead' : was > -100 ? 'gives them the better game' : 'makes a hard position harder';
   if (m.cls !== 'inaccuracy' && replySan) return `This ${rest} after ${replySan}.`;
   const other = m.bestUci ? moveIdeas(m.fenBefore, m.bestUci).find((x) => x.weight > 0 && !mine.has(x.key) && INSTEAD[x.key]) : undefined;
-  if (other) return INSTEAD[other.key];
+  if (other) return other.key === 'space' && centreStep(m.fenBefore.split(' ')[1], m.bestUci!.slice(2, 4)) ? 'You could have fought for the centre.' : INSTEAD[other.key];
   return `This ${rest}.`;
 }
 

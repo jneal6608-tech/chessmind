@@ -133,3 +133,21 @@ describe('when the answer is known (puzzles)', () => {
     expect(t.kind).toBe('mate');
   });
 });
+
+describe('first moves', () => {
+  it('a better centre pawn move is about the centre, not space', () => {
+    const f = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    const w = whyBetter(f, { uci: 'e2e4', san: 'e4', cp: 30, pv: ['e2e4', 'e7e5'] }, { uci: 'f2f3', san: 'f3', cp: -60, pv: ['f2f3', 'e7e5'] });
+    expect(w.tease + w.full).toMatch(/centre/);
+    expect(w.tease + w.full).not.toMatch(/space/);
+  });
+});
+
+describe('the right idea in the wrong order, into a mate', () => {
+  it('says it is checkmate', () => {
+    const f = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3';
+    const w = whyBetter(f, { uci: 'g7g6', san: 'g6', cp: 20, pv: ['g7g6', 'h5f3', 'g8f6'] }, { uci: 'g8f6', san: 'Nf6', cp: -9999, pv: ['g8f6', 'h5f7'] });
+    expect(w.full).toBe('Right idea, wrong order. g6 comes first: after Nf6 at once, Qxf7# is checkmate.');
+    expect(w.tease).toBe('That allows a checkmate. Another move has to come first.');
+  });
+});

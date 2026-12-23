@@ -94,12 +94,12 @@ export function TodayPage() {
   const backupDue = lastBackup !== undefined && data.games.length + data.attempts.length / 10 >= 20 && (!lastBackup || Date.now() - lastBackup > 30 * 86400000);
   const iosTip = /iPhone|iPad/.test(navigator.userAgent) && !(navigator as unknown as { standalone?: boolean }).standalone && !tipClosed;
   const greeting = (() => {
-    if (!data.games.length) return 'Welcome! Connect your Chess.com account and I\'ll study every game you play: your weak squares, files, openings, endgames and habits. Then we train exactly those.';
+    if (!data.games.length) return 'Welcome! Connect your Chess.com account and I\'ll build training from your own games.';
     if (r && r.games.length) {
       const rd = r.ratingFrom && r.ratingTo ? r.ratingTo - r.ratingFrom : null;
-      return `Welcome back${name ? ', ' + name : ''}! Since you were last here you played ${r.games.length} game${r.games.length === 1 ? '' : 's'}: ${r.wins} win${r.wins === 1 ? '' : 's'}, ${r.losses} loss${r.losses === 1 ? '' : 'es'}${r.draws ? `, ${r.draws} draw${r.draws === 1 ? '' : 's'}` : ''}${rd ? `, rating ${rd > 0 ? '+' : ''}${rd}` : ''}.${r.avgAccuracy ? ` Accuracy ${r.avgAccuracy.toFixed(0)}%.` : ''} ${coach.weaknesses[0] ? `Today let's work on ${lc(coach.weaknesses[0].title)}.` : ''}`;
+      return `Welcome back${name ? ', ' + name : ''}! ${r.wins} win${r.wins === 1 ? '' : 's'} and ${r.losses} loss${r.losses === 1 ? '' : 'es'} since last time${rd ? `, rating ${rd > 0 ? '+' : ''}${rd}` : ''}. ${coach.weaknesses[0] ? `Today let's work on ${lc(coach.weaknesses[0].title)}.` : ''}`;
     }
-    return `Good to see you${name ? ', ' + name : ''}. ${coach.weaknesses[0] ? `What costs you most right now: ${lc(coach.weaknesses[0].title)} (${coach.weaknesses[0].category.toLowerCase()}).` : 'Keep training: the plan below is built from your games.'}`;
+    return `Good to see you${name ? ', ' + name : ''}. ${coach.weaknesses[0] ? `Let's work on ${lc(coach.weaknesses[0].title)}.` : 'The plan below is built from your games.'}`;
   })();
   const levelTxt = `${A} (${coach.skills.anchor.source})`;
   const busy = sync?.running || q?.gameId;

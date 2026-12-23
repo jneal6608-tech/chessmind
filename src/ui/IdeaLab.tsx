@@ -17,7 +17,7 @@ import type { CoachLevel } from '../coach/explain';
 import { sanOf } from '../chess/util';
 
 interface Entry { kind: 'try'; verdict: Verdict; san: string }
-interface QA { kind: 'qa'; q: string; a: string }
+interface QA { kind: 'qa'; q: string; a: string; more?: string }
 
 export function IdeaLab({ fen, level, intro, theme, coords = true, onClose }: { fen: string; level: CoachLevel; intro?: string; theme?: string; coords?: boolean; onClose?: () => void }) {
   const me = new Chess(fen).turn();
@@ -56,7 +56,7 @@ export function IdeaLab({ fen, level, intro, theme, coords = true, onClose }: { 
   async function ask(text: string) {
     if (!text.trim() || busy) return;
     setBusy(true); setQ('');
-    try { const r = await answer(coachEngine, show ? show.steps[show.i].fenAfter : fen, text, level); setLog((l) => [...l, { kind: 'qa', q: text, a: r.text }]); }
+    try { const r = await answer(coachEngine, show ? show.steps[show.i].fenAfter : fen, text, level); setLog((l) => [...l, { kind: 'qa', q: text, a: r.text, more: r.more }]); }
     finally { setBusy(false); }
   }
   const atStart = boardFen === fen;
@@ -77,7 +77,7 @@ export function IdeaLab({ fen, level, intro, theme, coords = true, onClose }: { 
           </div>}>
           <div className="space-y-3">
           {log.map((e, i) => e.kind === 'qa' ? (
-            <div key={i} className="text-sm"><div className="text-brass-300 font-semibold">You asked: {e.q}</div><p className="mt-1 text-ink-200 leading-relaxed whitespace-pre-wrap"><Explained text={e.a} /></p></div>
+            <div key={i} className="text-sm"><div className="text-brass-300 font-semibold">You asked: {e.q}</div><p className="mt-1 text-ink-200 leading-relaxed whitespace-pre-wrap"><Explained text={e.a} /></p>{e.more && <More className="mt-1"><p className="whitespace-pre-wrap text-ink-300"><Explained text={e.more} /></p></More>}</div>
           ) : (
             <div key={i} className={`rounded-lg bg-ink-900 p-3 text-sm`}>
               <div className={`flex items-center gap-2 font-extrabold ${e.verdict.ok ? 'text-good' : 'text-blunder'}`}><Icon name={e.verdict.ok ? 'check' : 'cross'} size={22} />{e.verdict.headline}</div>

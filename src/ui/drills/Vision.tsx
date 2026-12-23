@@ -11,11 +11,11 @@ import { memoryDrill, scanDrill, countDrill, knightRoute, knightSteps, squaresOf
 
 type Kind = 'coords' | 'memory' | 'scan' | 'checks' | 'knight';
 const KINDS: { value: Kind; label: string; text: string }[] = [
-  { value: 'coords', label: 'Coordinates', text: 'Tap the square I name, as fast as you can (30 seconds). Knowing every square instantly makes calculation and notation effortless.' },
-  { value: 'memory', label: 'Board memory', text: 'Study the position, then the pieces disappear. Answer from memory: this is the visualisation muscle behind calculation.' },
-  { value: 'scan', label: 'Loose pieces', text: 'Tap every piece (either colour) that can be won right now: attacked more than it is defended. Strong players see these at a glance.' },
-  { value: 'checks', label: 'Count the checks', text: 'How many checks does the side to move have? Forcing moves first: never miss one.' },
-  { value: 'knight', label: 'Knight routes', text: 'Take the knight to the target in as few moves as possible, avoiding the red squares. Tap each square of the route.' },
+  { value: 'coords', label: 'Coordinates', text: 'Tap the square I name, as fast as you can. You have 30 seconds.' },
+  { value: 'memory', label: 'Board memory', text: 'Study the position. Then the pieces disappear and I ask about it.' },
+  { value: 'scan', label: 'Loose pieces', text: 'Tap every piece, of either colour, that can be won right now.' },
+  { value: 'checks', label: 'Count the checks', text: 'How many checks does the side to move have?' },
+  { value: 'knight', label: 'Knight routes', text: 'Take the knight to the target, avoiding the red squares.' },
 ];
 
 export function VisionDrills({ theme, initial }: { theme: string; initial?: string }) {

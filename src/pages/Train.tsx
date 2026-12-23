@@ -46,7 +46,7 @@ export function TrainPage({ route }: { route: string[] }) {
   return (
     <Page title="Train" icon="target" subtitle="Every trainer, with your rating on it. Ratings come from your games and your training, and move after every answer.">
       <div className="card mb-6 flex flex-wrap items-center gap-4 p-4 sm:p-5">
-        <div className="min-w-0 flex-1 basis-72"><CoachSays size={64} text={top ? `Start here: ${top.title}. ${top.detail}` : 'Play or sync a few games and I will build training from your own mistakes. Until then, pick anything below.'} /></div>
+        <div className="min-w-0 flex-1 basis-72"><CoachSays size={64} text={top ? `Start here: ${top.title}.` : 'Play or sync a few games first. Until then, pick anything below.'} /></div>
         <button className="btn btn-primary btn-lg w-full sm:w-auto" onClick={() => go(top?.action.path ?? 'training/session/weakness')}>{top ? 'Train my weak spot' : 'Start training'}</button>
       </div>
       <Group title="Mind and board">

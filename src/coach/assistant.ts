@@ -9,8 +9,10 @@ import { detectMotifs } from '../chess/motifs';
 import { verdictWords, type CoachLevel } from './explain';
 import { narrate, settle, lineResult, describeMove } from './teach';
 import { nullMoveFen } from '../chess/util';
+import { ideaShort, tactic } from './brief';
+import { judge, whyBetter } from './better';
 
-export interface CoachReply { text: string; arrows?: { from: string; to: string; color: string }[]; facts?: PositionFacts }
+export interface CoachReply { /** One or two short sentences. */ text: string; /** The details, shown on request. */ more?: string; arrows?: { from: string; to: string; color: string }[]; facts?: PositionFacts }
 
 export async function answer(engine: UciEngine, fen: string, question: string, level: CoachLevel): Promise<CoachReply> {
   const q = question.toLowerCase();
@@ -41,14 +43,19 @@ export async function answer(engine: UciEngine, fen: string, question: string, l
     if (motifs.length) t += `What ${san} does: ${motifs.join('; ')}. `;
     if (reply.length && loss >= 30) t += `The best reply is ${formatLine(after, reply.slice(0, level === 'beginner' ? 3 : 6))}${refute.length ? `: ${refute.join('; ')}` : ''}.`;
     arrows.push({ from: uci.slice(0, 2), to: uci.slice(2, 4), color: loss >= 100 ? 'red' : 'blue' });
-    return { text: t.trim(), arrows, facts };
+    const pv = [uci, ...(r.lines[0]?.pv ?? [])], cpMine = v * sign, cpBest = Math.max(bestV * sign, cpMine);
+    const verdict = best.uci === uci ? 'best' : judge(cpBest, cpMine);
+    const short = verdict === 'best' ? `Yes, ${san} is ${best.uci === uci ? 'the best move' : 'as good as anything'}. ${ideaShort(fen, uci, true)}`
+      : `${verdict === 'good' ? `${san} is good, but there is a better move.` : `No, ${san} is not good.`} ${whyBetter(fen, { uci: best.uci, san: best.san, cp: cpBest, pv: (await engine.analyze(fen, { depth: 14 })).lines[0]?.pv ?? [best.uci] }, { uci, san, cp: cpMine, pv }).full}`;
+    return { text: short, more: t.trim(), arrows, facts };
   }
   if (/threat|threaten|danger|attack(ing)? me|what does .* want/.test(q)) {
-    if (!facts.threat) return { text: `There is no serious threat right now: if ${colorName(side)} passed, the opponent would gain less than a pawn. ${facts.loosePieces.length ? 'But watch: ' + facts.loosePieces.join('; ') + '.' : ''}`, facts };
+    if (!facts.threat) return { text: 'There is no serious threat right now.', more: `If ${colorName(side)} passed, the opponent would gain less than a pawn. ${facts.loosePieces.length ? 'But watch: ' + facts.loosePieces.join('; ') + '.' : ''}`, facts };
     const nm = nullMoveFen(fen);
     const tUci = nm ? (await engine.analyze(nm, { depth: 12 })).lines[0]?.pv[0] : undefined;
     const said = nm && tUci ? describeMove(nm, tUci, side) : `They play ${facts.threat.san}.`;
-    return { text: `If you ignore it, here's their threat: ${said} That would cost you about ${facts.threat.gain} pawns' worth.\nThe best way to deal with it: ${describeMove(fen, best.uci, side)}`, arrows: tUci ? [...arrows, { from: tUci.slice(0, 2), to: tUci.slice(2, 4), color: 'red' }] : arrows, facts };
+    const how = nm && tUci ? tactic(nm, tUci, side) : null;
+    return { text: `They threaten ${facts.threat.san}${how ? `, which ${how}` : ''}. ${best.san} deals with it.`, more: `If you ignore it, here's their threat: ${said} That would cost you about ${facts.threat.gain} pawns' worth.\nThe best way to deal with it: ${describeMove(fen, best.uci, side)}`, arrows: tUci ? [...arrows, { from: tUci.slice(0, 2), to: tUci.slice(2, 4), color: 'red' }] : arrows, facts };
   }
   if (/plan|idea|strateg|what should i do|how (do|should) i (continue|play)/.test(q)) {
     const t = [`${verdictWords(facts.evalWhite, side)[0].toUpperCase()}${verdictWords(facts.evalWhite, side).slice(1)} (${facts.evalText}).`];
@@ -56,11 +63,13 @@ export async function answer(engine: UciEngine, fen: string, question: string, l
     t.push(`Engine's main line: ${best.line}.`);
     if (best.ideas.length) t.push(`The idea: ${best.ideas.join('; ')}.`);
     t.push(`Structure: ${facts.pawns}`);
-    t.push(planHints(facts, side));
-    return { text: t.join(' '), arrows, facts };
+    t.push(planHints(facts));
+    const first = facts.threat ? `First deal with their threat of ${facts.threat.san}.` : planHints(facts);
+    return { text: `${first} ${best.san} is a good start.`, more: t.join(' '), arrows, facts };
   }
   if (/eval|who is (better|winning)|score/.test(q)) {
-    return { text: `Stockfish at depth ${facts.depth}: ${facts.evalText}. ${verdictWords(facts.evalWhite, side)[0].toUpperCase() + verdictWords(facts.evalWhite, side).slice(1)}. ${facts.material}`, facts };
+    const w = verdictWords(facts.evalWhite, side);
+    return { text: `${w[0].toUpperCase()}${w.slice(1)}. ${facts.material}`, more: `Stockfish at depth ${facts.depth}: ${facts.evalText}. ${verdictWords(facts.evalWhite, side)[0].toUpperCase() + verdictWords(facts.evalWhite, side).slice(1)}. ${facts.material}`, facts };
   }
   // Default: best move with reasons, told as a story
   const plain = level === 'beginner';
@@ -73,14 +82,13 @@ export async function answer(engine: UciEngine, fen: string, question: string, l
   if (alts) t += `\nOther good moves: ${alts}.`;
   if (facts.threat) t += ` Your opponent threatens ${facts.threat.san}.`;
   if (facts.loosePieces.length) t += ` Loose pieces: ${facts.loosePieces.join('; ')}.`;
-  return { text: t, arrows, facts };
+  return { text: `${best.san} is the best move. ${ideaShort(fen, best.uci, true)}`, more: t, arrows, facts };
 }
 
-function planHints(f: PositionFacts, side: 'w' | 'b'): string {
-  if (f.phase === 'opening') return 'Opening priorities: develop the remaining pieces, castle, connect the rooks.';
-  if (f.phase === 'endgame') return 'Endgame priorities: activate the king, create or push passed pawns, put rooks behind passed pawns.';
-  const mine = side === 'w' ? 'White' : 'Black';
-  return `Middlegame: improve your least active piece and look for pawn breaks; keep ${mine}'s king safe.`;
+function planHints(f: PositionFacts): string {
+  if (f.phase === 'opening') return 'Bring out your pieces, castle and connect your rooks.';
+  if (f.phase === 'endgame') return 'Use your king, and push your passed pawns with a rook behind them.';
+  return 'Improve your least active piece and look for a pawn break.';
 }
 
 /** Finds a move written in the question ("Nf3", "e4", "Bxf7+", "e2e4"). */

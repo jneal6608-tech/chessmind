@@ -9,7 +9,7 @@ import { scoreOf, winPct } from '../engine/uci';
 import { PIECE_NAME, VAL, material, opp, pieces, sanOf, tryMove, attackedPieces } from '../chess/util';
 import { moveGain } from '../chess/tactics';
 import { after, analyzeCandidates, facts, type Candidate } from './compare';
-import { IDEA, INSTEAD, ideaShort, outcome, tactic } from './brief';
+import { IDEA, INSTEAD, centreStep, ideaShort, outcome, tactic } from './brief';
 import { moveIdeas, biggestThreat, mobilityOf } from './positional';
 
 export type TryVerdict = 'best' | 'good' | 'bad';
@@ -41,10 +41,12 @@ export function whyBetter(fen: string, best: Candidate, mine: Candidate): Why {
   if (later && (bestAfter.isCheck() || taken || answers) && start.get(mine.uci.slice(0, 2) as Square)?.type === after(fen, best.pv.slice(0, later)).get(mine.uci.slice(0, 2) as Square)?.type) {
     const c = bestAfter;
     const stopped = reply && !c.moves({ verbose: true }).some((x) => x.lan === reply);
-    const why = c.isCheck() ? `it is check${stopped ? `, so they have no time for ${replySan}` : ''}.`
+    const mated = mine.cp <= -9000 && best.cp > -9000 && !!replySan;
+    const why = mated ? `after ${M} at once, ${replySan} ${replySan.endsWith('#') ? 'is checkmate' : 'leads to checkmate'}.`
+      : c.isCheck() ? `it is check${stopped ? `, so they have no time for ${replySan}` : ''}.`
       : taken ? `it takes the ${PIECE_NAME[taken.type]} out of the way${replySan && stopped ? ` and stops ${replySan}` : ''}.`
         : `after ${M} at once, they have ${replySan}.`;
-    return { kind: 'order', tease: 'Right idea, wrong order. Another move has to come first.', full: `Right idea, wrong order. ${B} comes first: ${why}` };
+    return { kind: 'order', tease: `${mated ? 'That allows a checkmate.' : 'Right idea, wrong order.'} Another move has to come first.`, full: `Right idea, wrong order. ${B} comes first: ${why}` };
   }
   if (mine.cp <= -9000 && best.cp > -9000) return { kind: 'mate', tease: 'That allows a checkmate.', full: `${M} allows a checkmate. ${B} stops it.` };
   if (best.cp >= 9000 && mine.cp < 9000) return { kind: 'mate', tease: 'There is a forced checkmate here.', full: `${B} forces checkmate. ${M} lets them out.` };
@@ -90,6 +92,7 @@ export function whyBetter(fen: string, best: Candidate, mine: Candidate): Why {
     if (th) return { tease: 'First see what they are threatening.', full: `${B} stops their threat of ${th.san}. ${M} does not.` };
     const mineTh = idea?.key === 'threat' && !bestAfter.isGameOver() ? biggestThreat(bestAfter.fen(), me) : null;
     if (mineTh) return good(INSTEAD.threat, `it threatens ${mineTh.san}.`);
+    if (idea?.key === 'space' && centreStep(me, best.uci.slice(2, 4))) return good('You could have fought for the centre.', 'it fights for the centre.');
     if (idea && IDEA[idea.key]) return good(INSTEAD[idea.key] ?? 'Look for a more active move.', IDEA[idea.key](PIECE_NAME[start.get(best.uci.slice(0, 2) as Square)!.type]));
     // A line opened for one of your pieces.
     const ca = bestAfter, cb = mineAfter;

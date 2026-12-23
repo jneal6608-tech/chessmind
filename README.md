@@ -5,7 +5,10 @@ every time you open it, analyses every move with Stockfish, rates every part of
 your game (down to single squares, files, opening lines and endgame types), and
 builds your training around exactly what costs you points. It teaches the way
 Chess.com's Game Review does: a coach that talks you through every move, labels
-it (Brilliant, Great, Best… Blunder), and lets you retry your mistakes.
+it (Brilliant, Great, Best… Blunder), and lets you retry your mistakes. The coach
+speaks in one or two short sentences beside the board; longer explanations are
+behind **More**. When your move is good but not the best, it tells you so and lets
+you try again until you find the best one, with the reason it is better.
 
 Free to run: Stockfish runs in your browser, data stays on your device, the
 Chess.com public API needs no login. Works on iPhone (add it to your Home
@@ -136,7 +139,8 @@ analyses new games and recomputes every rating and the plan.
 | Mistake DNA (named habits) | `src/analysis/mistakeDna.ts` |
 | Calculation horizon, tilt guard, 2500 Shadow, forecast and levers, report card, chess-language level, since-last-visit recap | `src/analysis/insights.ts` |
 | Weak-spot slots, strengths, discoveries for Home | `src/services/coach.ts` |
-| Coach voice for game review (Chess.com Game Review style) | `src/coach/voice.ts` |
+| Short coach lines, why one move beats another, hints | `src/coach/brief.ts`, `better.ts`, `hints.ts` |
+| Master-game comments in Guess the move | `src/coach/voice.ts` |
 | Puzzle rating (Glicko) | `src/training/puzzleRating.ts` |
 | Vision, calculation, imagination and chess-language drills | `src/training/drills.ts`, `src/ui/drills/*` |
 | Notation ↔ words (tap any move in coach text) | `src/chess/language.ts`, `src/ui/Explained.tsx` |
@@ -288,7 +292,7 @@ their channels and are only embedded. ChessMind is therefore GPLv3.
 
 ## Tests
 
-`npm test` runs 331 tests (Vitest, Stockfish running in Node):
+`npm test` runs 387 tests (Vitest, Stockfish running in Node):
 
 - **Rules** (`tests/rules.test.ts`): legal destinations, pins, castling (both
   sides, through/out of check, lost rights), en passant (and its expiry),

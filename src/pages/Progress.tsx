@@ -70,7 +70,7 @@ function Detail({ s }: { s: SkillRating }) {
   return (
     <div className="mt-2 rounded-lg bg-ink-900 p-3 text-sm fade-in">
       <p className="text-ink-200"><Explained text={s.detail} /></p>
-      {s.evidence.length > 0 && <><div className="label mt-2 mb-1">From your games</div><ul className="space-y-1">{s.evidence.map((e) => <li key={e.gameId + e.ply}><button className="flex w-full gap-2 text-left text-sm text-ink-200 hover:text-brass-300" onClick={() => go(`review/${e.gameId}/${e.ply}`)}><ClassMark k={e.cls as MoveClass} size={18} /><span className="flex-1"><Explained text={e.note} /></span></button></li>)}</ul></>}
+      {s.evidence.length > 0 && <><div className="label mt-2 mb-1">From your games</div><ul className="space-y-1">{s.evidence.map((e) => <li key={e.gameId + e.ply}><button className="flex w-full gap-2 text-left text-sm text-ink-200 hover:text-brass-300" onClick={() => go(`review/${e.gameId}/${e.ply}`)}><ClassMark k={e.cls as MoveClass} size={18} /><span className="flex-1">{e.note}</span></button></li>)}</ul></>}
       {s.train && <button className="btn btn-primary btn-sm mt-3" onClick={() => go(s.train!.path)}>{s.train.label}</button>}
     </div>
   );

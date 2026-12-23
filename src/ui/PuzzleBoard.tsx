@@ -37,7 +37,8 @@ export function PuzzleBoard({ ex, onDone, theme, coords, showSolution, timeLimit
   const finish = (r: PuzzleOutcome) => { if (done.current) return; done.current = true; setState('done'); onDone(r); };
   useEffect(() => {
     if (!hasLast) { t0.current = Date.now(); return; }
-    const t = setTimeout(() => { setFen(ex.fen); setLast([ex.lastMove!.slice(0, 2), ex.lastMove!.slice(2, 4)]); playSound('move'); setState('solve'); t0.current = Date.now(); }, 450);
+    const now = token.current;
+    const t = setTimeout(() => { if (now !== token.current) return; setFen(ex.fen); setLast([ex.lastMove!.slice(0, 2), ex.lastMove!.slice(2, 4)]); playSound('move'); setState('solve'); t0.current = Date.now(); }, 450);
     return () => clearTimeout(t);
   }, [ex.id]);
   useEffect(() => {

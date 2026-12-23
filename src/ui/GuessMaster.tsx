@@ -63,7 +63,7 @@ export function GuessMaster({ data, id, startPly, color }: { data: AppData; id: 
     setBusy(true);
     let ok: 0 | 1 | 2 = 0;
     let text: string;
-    if (u === masterUci) { ok = 2; text = `${master.san}: exactly what ${color === 'w' ? hd.White : hd.Black} played! ${ideaOf(fen, masterUci)}`; }
+    if (u === masterUci) { ok = 2; text = `${master.san}, just like the master! ${ideaOf(fen, masterUci)}`; }
     else {
       const c = new Chess(fen); const mv = tryMove(c, u);
       try {
@@ -71,7 +71,7 @@ export function GuessMaster({ data, id, startPly, color }: { data: AppData; id: 
         const masterScore = -scoreOf(a.lines[0]), mine = b ? -scoreOf(b.lines[0]) : -9999;
         if (mv && winPct(masterScore) - winPct(mine) < 4) ok = 1;
       } catch { /* engine busy: score as a miss */ }
-      text = ok === 1 ? `${mv?.san} is a good alternative (Stockfish rates it about as high). The master chose ${master.san}: ${ideaOf(fen, masterUci)}` : `The master played ${master.san}. ${ideaOf(fen, masterUci)}`;
+      text = ok === 1 ? `${mv?.san} is good too. The master chose ${master.san}. ${ideaOf(fen, masterUci)}` : `The master played ${master.san}. ${ideaOf(fen, masterUci)}`;
     }
     playSound(ok === 2 ? 'good' : ok === 1 ? 'move' : 'bad');
     setScore((s) => ({ pts: s.pts + ok, max: s.max + 2, guesses: s.guesses + 1 }));
@@ -81,6 +81,9 @@ export function GuessMaster({ data, id, startPly, color }: { data: AppData; id: 
   const yourTurn = !done && ply < game.h.length && (ply % 2 === 0 ? 'w' : 'b') === color;
   return (
     <BoardLayout
+      coach={done ? <CoachSays mood={score.max && score.pts / score.max >= 0.6 ? 'cool' : 'happy'} text={`${score.pts} of ${score.max} points (${score.max ? Math.round((score.pts / score.max) * 100) : 0}%).`} />
+            : fb ? <CoachSays mood={fb.ok === 2 ? 'cool' : fb.ok === 1 ? 'happy' : 'concerned'}><b className="mr-1">{fb.ok === 2 ? '+2 points' : fb.ok === 1 ? '+1 point' : 'No points'}</b><Explained text={fb.text} /></CoachSays>
+              : <CoachSays mood="thinking" text={busy ? 'Checking your move…' : yourTurn ? 'What would the master play?' : 'They are moving…'} />}
       board={<Board fen={fen} orientation={color === 'w' ? 'white' : 'black'} movable={yourTurn && !fb && !busy ? (color === 'w' ? 'white' : 'black') : 'none'} onMove={guess}
         lastMove={last ? [last.from, last.to] : undefined} arrows={fb?.arrow ? [{ from: fb.arrow.slice(0, 2), to: fb.arrow.slice(2, 4), color: 'green' }] : []} theme={data.settings.boardTheme} coords={data.settings.showCoords} />}
       panel={(
@@ -88,9 +91,6 @@ export function GuessMaster({ data, id, startPly, color }: { data: AppData; id: 
           <p className="font-extrabold">{hd.White} – {hd.Black}</p>
           <p className="text-xs text-ink-300">{[hd.Date?.slice(0, 4), hd.Event].filter(Boolean).join(' · ')}{hd.Date || hd.Event ? ' · ' : ''}you play {color === 'w' ? 'White' : 'Black'}</p>
           <div className="my-4 flex items-end justify-between rounded-lg bg-ink-900 p-3"><span className="text-3xl font-extrabold tabular-nums">{score.pts}<span className="text-lg text-ink-300">/{score.max}</span></span><span className="text-sm text-ink-300">Move {score.guesses} of {Math.min(MAX_GUESSES, Math.ceil((game.h.length - startPly) / 2))}</span></div>
-          {done ? <CoachSays mood={score.max && score.pts / score.max >= 0.6 ? 'cool' : 'happy'} text={`${score.pts} of ${score.max} points (${score.max ? Math.round((score.pts / score.max) * 100) : 0}%). Playing through master games shows you the plans behind your opening.`} />
-            : fb ? <CoachSays mood={fb.ok === 2 ? 'cool' : fb.ok === 1 ? 'happy' : 'concerned'}><b className="block text-base">{fb.ok === 2 ? '+2 points' : fb.ok === 1 ? '+1 point' : 'No points'}</b><Explained text={fb.text} /></CoachSays>
-              : <CoachSays mood="thinking" text={busy ? 'Checking your move…' : yourTurn ? 'What would the master play?' : 'They are moving…'} />}
           {last && !done && <div className="mt-4 rounded-lg bg-ink-900 p-3 text-sm"><span className="label">Last move</span><p className="text-ink-200"><Explained text={describeMove(game.fens[ply - 1], last.lan, color)} /></p></div>}
         </Panel>
       )}

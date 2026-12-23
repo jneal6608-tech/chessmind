@@ -7,15 +7,17 @@ import { Chess } from 'chess.js';
 import { Board, type Arrow } from './Board';
 import { EvalBar } from './EvalBar';
 import { MoveList } from './MoveList';
-import { BoardLayout, Panel, Spinner } from './common';
+import { More, BoardLayout, Panel, Spinner } from './common';
 import { Stepper } from './Stepper';
-import { ClassMark } from './ClassMark';
 import { Explained } from './Explained';
 import { CLASS_LABEL, CLASS_MEANING, badgeFor } from './classes';
 import { coachEngine } from '../engine/browser';
 import { scoreOf, winPct, formatScore, EngineCancelled, type EvalLine } from '../engine/uci';
 import { tryMove, pvToSan, formatLine, sanOf } from '../chess/util';
 import { describeMove } from '../coach/teach';
+import { ideaShort } from '../coach/brief';
+import { whyBetter } from '../coach/better';
+import { Says, type Said } from './Says';
 import { compareMoves, analyzeCandidates, alternativeCaptures, type Candidate, type Comparison } from '../coach/compare';
 import { classOf } from '../analysis/review';
 import { moveGain } from '../chess/tactics';
@@ -146,8 +148,20 @@ export function AnalysisBoard(p: AnalysisBoardProps) {
   const thinking = !pos.isGameOver() && (here?.depth ?? 0) < DEPTH;
 
   const [tab, setTab] = useState('analysis');
+  // The coach: the last move you tried, or the best move here.
+  const top = lines[0]?.pv[0];
+  const coachSaid = useMemo((): Said => {
+    if (lastMove && cur > 0) {
+      const san = sans[cur - 1], f = fens[cur - 1];
+      if (!lastCls) return { headline: `${san}.`, body: ideaShort(f, lastMove, true), mood: 'thinking', tone: 'good' };
+      const an = lastCls === 'inaccuracy' ? 'an ' : ['blunder', 'mistake', 'miss', 'book'].includes(lastCls) ? 'a ' : '';
+      return { headline: `${san} is ${an}${lastCls}${lastCls === 'book' ? ' move' : ''}.`, body: playedCmp && !playedCmp.equal ? whyBetter(f, playedCmp.better, playedCmp.worse).full : ideaShort(f, lastMove, true), mood: ['blunder', 'mistake', 'miss'].includes(lastCls) ? 'concerned' : 'neutral', tone: lastCls, k: lastCls };
+    }
+    return showEngine && top && !p.intro ? { headline: `${sanOf(fen, top)} is the best move here.`, body: ideaShort(fen, top, true), mood: 'neutral', tone: 'good' } : { headline: '', body: p.intro ?? 'Move the pieces for both sides to test your ideas.', mood: 'neutral', tone: 'good' };
+  }, [fen, lastMove, lastCls, playedCmp, top, showEngine, p.intro]);
   return (
     <BoardLayout
+      coach={tab === 'setup' ? undefined : <Says c={coachSaid} />}
       board={<div className="flex w-full gap-1.5 wide:gap-2">
         {showEngine && <EvalBar cp={evalWhite} flipped={flip} thinking={thinking} />}
         <div className="min-w-0 flex-1"><Board fen={fen} orientation={flip ? 'black' : 'white'} movable="both" onMove={(u) => play([u])}
@@ -164,23 +178,16 @@ export function AnalysisBoard(p: AnalysisBoardProps) {
           </div>}>
           {tab === 'setup' ? p.setup : <div className="space-y-3">
         {/* The move just played in the variation */}
-        {lastMove && (
-          <div className={`rounded-lg bg-ink-900 p-3 text-sm`}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-2 font-extrabold">{lastCls && <ClassMark k={lastCls} size={22} />}{sans[cur - 1]}{lastCls ? <span className={`cls-${lastCls}`}>{CLASS_LABEL[lastCls]}</span> : <span className="inline-flex items-center gap-1 text-xs font-normal text-ink-300"><Spinner /> rating the move</span>}</span>
-            </div>
-            {lastCls && <p className="mt-1 text-xs text-ink-300">{CLASS_MEANING[lastCls]}</p>}
-            <p className="mt-1 text-ink-200"><Explained text={describeMove(fens[cur - 1], lastMove, new Chess(fens[cur - 1]).turn())} /></p>
-            {playedCmp && !playedCmp.equal && (
-              <div className="mt-2 border-t border-ink-700 pt-2">
-                <div className="text-ink-100"><Explained text={playedCmp.summary} /></div>
-                <ul className="mt-1 list-disc pl-5 space-y-0.5 text-ink-300">{playedCmp.reasons.map((r, i) => <li key={i}><Explained text={r} /></li>)}</ul>
-                <div className="mt-2 flex gap-2">
-                  <button className="btn btn-sm" onClick={() => { setIdx(cur - 1); }}>Take it back</button>
-                  <button className="btn btn-sm" onClick={() => { const pv = prev!.lines[0].pv; setLine([...line.slice(0, cur - 1), ...pv.slice(0, 1)]); setIdx(cur); }}>Play {playedCmp.better.san} instead</button>
-                </div>
+        {lastMove && lastCls && (
+          <div>
+            {playedCmp && !playedCmp.equal && <div className="flex gap-2"><button className="btn btn-sm flex-1" onClick={() => setIdx(cur - 1)}>Take it back</button><button className="btn btn-sm flex-1" onClick={() => { const pv = prev!.lines[0].pv; setLine([...line.slice(0, cur - 1), ...pv.slice(0, 1)]); setIdx(cur); }}>Play {playedCmp.better.san}</button></div>}
+            <More key={fen} className="mt-1">
+              <div className="space-y-1 rounded-lg bg-ink-900 p-3 text-sm">
+                <p className="text-xs text-ink-300">{CLASS_LABEL[lastCls]}. {CLASS_MEANING[lastCls]}</p>
+                <p><Explained text={describeMove(fens[cur - 1], lastMove, new Chess(fens[cur - 1]).turn())} /></p>
+                {playedCmp && !playedCmp.equal && <><p className="font-semibold"><Explained text={playedCmp.summary} /></p><ul className="list-disc space-y-0.5 pl-5 text-ink-300">{playedCmp.reasons.map((r, k) => <li key={k}><Explained text={r} /></li>)}</ul></>}
               </div>
-            )}
+            </More>
           </div>
         )}
 
@@ -207,7 +214,6 @@ export function AnalysisBoard(p: AnalysisBoardProps) {
                   );
                 })}
                 {!lines.length && <div className="text-sm text-ink-400 flex items-center gap-2"><Spinner /> Thinking</div>}
-                {lines[0]?.pv[0] && <p className="text-xs text-ink-300"><span className="text-good font-semibold">Top move {sanOf(fen, lines[0].pv[0])}:</span> <Explained text={describeMove(fen, lines[0].pv[0], turn)} /></p>}
               </div>
             )}
           </div>
@@ -215,7 +221,6 @@ export function AnalysisBoard(p: AnalysisBoardProps) {
 
 
         {gameSan && cur === 0 && <p className="text-sm text-ink-300">In the game, <b className="text-ink-100">{gameSan}</b> was played here.</p>}
-        {!line.length && <p className="text-sm text-ink-300">{p.intro ?? 'Move the pieces for both sides to test your ideas. Every move gets a grade and an explanation.'}</p>}
         {line.length > 0 && <div className="max-h-44 overflow-y-auto rounded-lg bg-ink-900 p-1 scroll-thin"><MoveList sans={sans} current={cur - 1} classes={classes} startPly={plyOf(p.fen)} onSelect={(i) => setIdx(i + 1)} /></div>}
 
         {/* Several ways to capture the same piece */}
@@ -226,12 +231,12 @@ export function AnalysisBoard(p: AnalysisBoardProps) {
           </div>
         ))}
 
-        {cmpBusy && <div className="flex items-center gap-2 text-sm text-ink-400"><Spinner /> Comparing the moves with Stockfish</div>}
+        {cmpBusy && <div className="flex items-center gap-2 text-sm text-ink-400"><Spinner /> Comparing the moves</div>}
         {cmp && cmp.fen === fen && (
           <div className="rounded-lg bg-ink-900 p-3 text-sm">
             <div className="label">{cmp.title}</div>
-            <p className="mt-1 font-semibold text-ink-100"><Explained text={cmp.c.summary} /></p>
-            <ul className="mt-1 list-disc pl-5 space-y-0.5 text-ink-200">{cmp.c.reasons.map((r, i) => <li key={i}><Explained text={r} /></li>)}</ul>
+            <p className="mt-1 font-semibold text-ink-100"><Explained text={cmp.c.equal ? 'Both moves are fine here. Pick the plan you like.' : whyBetter(cmp.fen, cmp.c.better, cmp.c.worse).full} /></p>
+            <More className="mt-1" label="All the reasons"><p><Explained text={cmp.c.summary} /></p><ul className="list-disc space-y-0.5 pl-5 text-ink-300">{cmp.c.reasons.map((r, i) => <li key={i}><Explained text={r} /></li>)}</ul></More>
             <div className="mt-2 grid grid-cols-1 gap-1 text-xs text-ink-300">
               <div><b className="text-good">{cmp.c.better.san}</b>: <span className="font-bold">{formatLine(fen, pvToSan(fen, cmp.c.better.pv, 6))}</span></div>
               <div><b className="text-mistake">{cmp.c.worse.san}</b>: <span className="font-bold">{formatLine(fen, pvToSan(fen, cmp.c.worse.pv, 6))}</span></div>

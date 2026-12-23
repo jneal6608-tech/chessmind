@@ -14,13 +14,13 @@ import { useCoach } from '../../services/coach';
 
 type Kind = 'read' | 'name' | 'words' | 'picture' | 'opening' | 'speed' | 'listen';
 const KINDS: { value: Kind; label: string; text: string }[] = [
-  { value: 'read', label: 'Read & play', text: 'A line is written in notation: play it on the board. Lines get longer as you get it right.' },
-  { value: 'name', label: 'Name that move', text: 'The arrow shows a move: type it in notation (Nf3, exd5, O-O, Rxe8+, e8=Q).' },
-  { value: 'words', label: 'Words to notation', text: 'I describe a move in words; you write it in notation.' },
-  { value: 'picture', label: 'Picture it', text: 'Read the moves WITHOUT a board, then answer what stands on a square. This is how strong players read books and calculate.' },
+  { value: 'read', label: 'Read & play', text: 'Read the line and play it on the board.' },
+  { value: 'name', label: 'Name that move', text: 'Type the move the arrow shows, like Nf3, exd5, O-O or e8=Q.' },
+  { value: 'words', label: 'Words to notation', text: 'I describe a move in words. Write it in notation.' },
+  { value: 'picture', label: 'Picture it', text: 'Read the moves without a board, then tell me what stands on a square.' },
   { value: 'opening', label: 'Name the opening', text: 'Which opening do these moves make?' },
-  { value: 'speed', label: 'Speed read', text: 'The line flashes for a few seconds, then disappears: play it from memory.' },
-  { value: 'listen', label: 'Listen', text: 'I read a move aloud; you play it on the board. Turn your sound on.' },
+  { value: 'speed', label: 'Speed read', text: 'The line disappears after a few seconds. Play it from memory.' },
+  { value: 'listen', label: 'Listen', text: 'I say a move and you play it. Turn your sound on.' },
 ];
 
 export function LanguageDrills({ theme, initial }: { theme: string; initial?: string }) {

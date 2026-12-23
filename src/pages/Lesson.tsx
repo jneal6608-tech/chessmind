@@ -216,16 +216,17 @@ function Steps({ p, data, words, head, onEnd }: { p: Principle; data: AppData; w
     const mv = tryMove(c, uci);
     if (!mv) return;
     setFen(c.fen()); setLast([mv.from, mv.to]);
-    if (task.answers.includes(mv.san)) { win(mv.san); return; }
-    // Not in the list: how does it compare with the lesson's move?
+    if (mv.san === task.answers[0]) { win(mv.san); return; }
+    const listed = task.answers.includes(mv.san); // also fine for this lesson: never a mistake
+    // How does it compare with the lesson's move?
     const t = ++token.current;
     setState('checking'); setSaid({ headline: `${mv.san}?`, body: 'Let me check.', mood: 'thinking', tone: 'good' });
     const main = new Chess(base).move(task.answers[0]).lan;
     const r = await judgeTry(coachEngine, base, main, uci).catch(() => null);
     if (t !== token.current) return;
-    if (r?.verdict === 'best') { win(mv.san, true); return; }
-    const good = r?.verdict === 'good';
-    const w = r ? tryWords(r) : { headline: `${mv.san} is not the move.`, body: 'Try again.' };
+    if (r?.verdict === 'best' || (listed && !r)) { win(mv.san, true); return; }
+    const good = listed || r?.verdict === 'good';
+    const w = r ? tryWords({ ...r, verdict: good ? 'good' : 'bad' }) : { headline: `${mv.san} is not the move.`, body: 'Try again.' };
     setSaid({ headline: w.headline, body: !good && task.wrong ? `${task.wrong} Try again.` : w.body, mood: good ? 'neutral' : 'concerned', tone: good ? 'good' : 'mistake', k: good ? 'good' : 'mistake' });
     setBadge(badgeFor(mv.to, good ? 'good' : 'mistake')); setTried({ uci, san: mv.san });
     playSound(good ? 'good' : 'bad');

@@ -11,7 +11,7 @@ import type { Exercise } from '../training/types';
 import { coachEngine, playEngine } from '../engine/browser';
 import { scoreOf, winPct, EngineCancelled } from '../engine/uci';
 import { judgeTry, tryWords } from '../coach/better';
-import { answerWords } from '../coach/brief';
+import { answerWords, ideaShort } from '../coach/brief';
 import { Says, SideMark, sideName, type Said } from './Says';
 import { WhyNot } from './WhyNot';
 import { badgeFor } from './classes';
@@ -218,7 +218,7 @@ export function Solver({ ex, mode, theme, onDone, onNext, title, icon = 'puzzle'
     if (playout) {
       setHints((h) => h + 1);
       const r = await coachEngine.analyze(fen, { depth: 16 });
-      if (r.bestmove) show(r.bestmove, 'blue');
+      if (r.bestmove) { show(r.bestmove, 'blue'); say('Hint.', `Try ${sanOf(fen, r.bestmove)}. ${ideaShort(fen, r.bestmove, true)}`, 'thinking'); }
       return;
     }
     const exp = ex.solution[step];

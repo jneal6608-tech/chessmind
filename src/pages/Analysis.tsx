@@ -45,7 +45,7 @@ export function AnalysisPage({ fenParam }: { fenParam?: string }) {
 
   return (
     <AnalysisBoard key={key} fen={root} initialLine={line} theme={data.settings.boardTheme} coords={data.settings.showCoords}
-      intro={line.length ? 'Step through the game with the arrows: every move gets a grade. Play your own moves at any point to explore.' : undefined}
+      intro={line.length ? 'Step through the game with the arrows, or play your own moves.' : undefined}
       setup={<div className="space-y-3">
         <p className="text-sm text-ink-300">Paste a game (PGN), a position (FEN), or just moves like: e4 e5 Nf3 Nc6 Bb5</p>
         <textarea className="input h-48 text-sm" aria-label="Game, position or moves" value={text} onChange={(e) => setText(e.target.value)} />

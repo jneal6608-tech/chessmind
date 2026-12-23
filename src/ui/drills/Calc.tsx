@@ -25,8 +25,8 @@ export function VisualizeDrills({ theme, horizon }: { theme: string; horizon: nu
   return (
     <DrillShell title="Calculation" icon="calc" kinds={[{ value: 'visualize', label: 'See the line' }, { value: 'count', label: 'Count the captures' }]} kind={kind} onKind={(k) => setKind(k as 'visualize' | 'count')} marks={d.marks}
       extra={kind === 'visualize' ? <Segmented value={String(depth) as '1' | '2'} onChange={(v) => setDepth(Number(v) as 1 | 2)} options={[{ value: '1', label: '1 move ahead' }, { value: '2', label: '2 moves ahead' }]} /> : undefined} intro={kind === 'visualize'
-      ? <>The board does <b>not</b> move. The first moves of the line are written below: play them in your head, then type the next move as if they had been played. {horizon !== null ? `Your calculation horizon from your games: ${horizon} move${horizon === 1 ? '' : 's'}. Train one step beyond it.` : ''}</>
-      : 'A capture is shown. Count every recapture to the end: who comes out ahead?'}>
+      ? <>The board does <b>not</b> move. Play the line in your head, then type the next move.{horizon !== null ? ` You usually see ${horizon} move${horizon === 1 ? '' : 's'} ahead.` : ''}</>
+      : 'Count every capture to the end. Who comes out ahead?'}>
       {kind === 'visualize' ? <Visualize theme={theme} depth={depth} rec={d.record} /> : <Count theme={theme} rec={d.record} />}
     </DrillShell>
   );
@@ -112,7 +112,7 @@ export function ThinkingTrainer({ theme }: { theme: string }) {
     setPhase('done');
   }
   return (
-    <DrillShell title="Thinking trainer" icon="brain" marks={d.marks} intro="How strong players think: list your candidate moves first (up to 3), pick one, then predict your opponent's best answer. The coach checks the process, not just the move.">
+    <DrillShell title="Thinking trainer" icon="brain" marks={d.marks} intro='Pick up to three candidate moves, choose one, then predict their best answer.'>
       <DrillLayout board={<Board fen={phase === 'reply' ? afterChoice : ex.fen} orientation={side} movable={phase === 'cands' && cands.length < 3 ? side : phase === 'reply' ? (side === 'white' ? 'black' : 'white') : 'none'}
         onMove={(u) => { if (phase === 'cands') { if (!cands.includes(u)) setCands([...cands, u]); } else if (phase === 'reply') void check(u); }}
         arrows={phase === 'cands' || phase === 'checking' || phase === 'done' ? cands.map((c, i) => ({ from: c.slice(0, 2), to: c.slice(2, 4), color: (i === cands.length - 1 ? 'blue' : 'yellow') as 'blue' | 'yellow' })) : []} theme={theme} />}
@@ -159,7 +159,7 @@ export function BlindfoldLadder({ theme }: { theme: string }) {
   const ex = useMemo<Exercise>(() => { const r = rng(seed); return pickOne(BANK.filter((e) => e.source === 'bank' && e.solution.length >= 1 && e.goal === 'best' && e.rating <= L.maxRating && e.rating >= L.maxRating - 500), r); }, [seed, lv]);
   useEffect(() => { setPeek(true); setRes(null); const t = setTimeout(() => setPeek(false), 5000); return () => clearTimeout(t); }, [ex]);
   return (
-    <DrillShell title="Blindfold ladder" icon="blind" marks={d.marks} intro="See the position for 5 seconds, then the pieces fade. Solve it from memory. Three in a row moves you up the ladder.">
+    <DrillShell title="Blindfold ladder" icon="blind" marks={d.marks} intro='You see the position for 5 seconds, then the pieces fade. Solve it from memory.'>
       <DrillLayout board={<PuzzleBoard key={ex.id + seed} ex={ex} theme={theme} blind={peek ? 0 : L.blind} onDone={(o) => {
         setRes(o.success); void d.record(o.success, ex.rating + L.blind * 200);
         const n = o.success ? run + 1 : 0; setRun(n);

@@ -89,6 +89,13 @@ describe('game summary', () => {
   });
 });
 
+describe('pawn moves in the opening', () => {
+  it('1.e4 is about the centre, a later e5 about space', () => {
+    expect(ideaShort('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'e2e4', true)).toBe('This fights for the centre.');
+    expect(ideaShort('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'd2d4', false)).toBe('This fights for the centre.');
+  });
+});
+
 describe('after a puzzle', () => {
   it('names the first move and what it does', () => {
     expect(answerWords(FORK, ['d5f6', 'e8e7', 'f6h5'])).toBe('Nf6+ forks their king and rook.');

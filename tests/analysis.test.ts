@@ -94,10 +94,11 @@ describe('built-in coach', () => {
   it('answers threat and move questions from engine facts', async () => {
     const fen = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3';
     const t = await answer(e, fen, 'What is my opponent threatening?', 'beginner');
-    expect(t.text).toMatch(/pawn on f7 with their queen. Checkmate/);
+    expect(t.text).toMatch(/Qxf7#/);
+    expect(t.more).toMatch(/pawn on f7 with their queen. Checkmate/);
     const m = await answer(e, fen, 'Is Nf6 good?', 'beginner');
     expect(m.text).toMatch(/Nf6/);
-    expect(m.text).toMatch(/M1|mate/i);
+    expect(m.text).toMatch(/mate/i);
     expect(extractMove(new Chess(fen), 'what about g6?')).toBe('g7g6');
   });
 });

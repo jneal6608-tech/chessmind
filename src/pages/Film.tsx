@@ -32,7 +32,7 @@ export function FilmPage() {
   const reel = [best && { title: 'Move of the week', ...best }, worst && { title: 'Costliest moment', ...worst }, lesson && { title: 'Most instructive', ...lesson }].filter(Boolean) as { title: string; g: GameRecord; m: MoveAnalysis }[];
   return (
     <Page title="Weekly film" icon="film" subtitle={`${week.length} reviewed game${week.length === 1 ? '' : 's'} in the last 7 days.`}>
-      <CoachSays text={week.length ? `Let's watch the tape. ${rep.improved.length ? `Better this week: ${rep.improved.join('; ')}.` : ''} ${rep.needsWork.length ? `Needs work: ${rep.needsWork.join('; ')}.` : ''} ${bestGame ? `Your best game: vs ${bestGame.g.opponent.name}, played like a ${bestGame.r}.` : ''}` : 'No reviewed games this week yet. Play a few and come back for the highlight reel.'} />
+      <CoachSays text={week.length ? `Let's watch the tape. ${bestGame ? `Your best game was against ${bestGame.g.opponent.name}. You played like a ${bestGame.r}.` : ''}` : 'No reviewed games this week yet. Play a few and come back for the highlight reel.'} />
       {reel.length ? (
         <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
           {reel.map((x) => { const c = briefMove(x.m, x.g.userColor); return (

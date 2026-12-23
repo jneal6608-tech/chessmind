@@ -407,6 +407,8 @@ function DeepDive({ g, m, level, maxLine, setView, onLab, onExplore }: { g: Game
 function Retry({ m, setView, setSaid, done, onClose, onFound, onResult }: { m: MoveAnalysis; setView: (v: View | null) => void; setSaid: (s: Said | null) => void; done: ReactNode; onClose?: () => void; onFound?: () => void; onResult?: (firstTry: boolean) => void }) {
   const [state, setState] = useState<'try' | 'checking' | 'right' | 'shown'>('try');
   const hint = useRef(0), missed = useRef(false), token = useRef(0);
+  const told = useRef(false); // the first result counts, once
+  const report = (first: boolean) => { if (!told.current) { told.current = true; onResult?.(first); } };
   const [, redraw] = useState(0);
   const color = m.color === 'w' ? 'white' : 'black';
   const hints = useMemo(() => buildHints(m.fenBefore, m.bestUci), [m.ply]);
@@ -433,13 +435,13 @@ function Retry({ m, setView, setSaid, done, onClose, onFound, onResult }: { m: M
       if (r.verdict === 'best') {
         setState('right');
         say(`${mv.san} is best!`, uci === m.bestUci ? storedWhy(m).replace(`${m.bestSan} is better. `, '') : `It is as good as ${m.bestSan}.`, 'happy', 'best');
-        onFound?.(); onResult?.(!missed.current && !hint.current);
+        onFound?.(); report(!missed.current && !hint.current);
         return;
       }
       const w = tryWords(r);
       if (uci === m.uci) w.headline = `${mv.san} is what you played in the game.`;
       say(w.headline, w.body, r.verdict === 'good' ? 'neutral' : 'concerned', r.verdict === 'good' ? 'good' : 'mistake');
-      if (r.verdict === 'bad' && !missed.current) { missed.current = true; onResult?.(false); }
+      if (r.verdict === 'bad' && !missed.current) { missed.current = true; report(false); }
       setTimeout(() => { if (t === token.current) { setState('try'); show(); } }, 1300);
     } catch {
       if (t !== token.current) return;
@@ -452,7 +454,7 @@ function Retry({ m, setView, setSaid, done, onClose, onFound, onResult }: { m: M
     say('Hint.', h.text, 'thinking'); redraw((n) => n + 1);
   }
   function answer() {
-    token.current++; setState('shown'); onFound?.(); onResult?.(false);
+    token.current++; setState('shown'); onFound?.(); report(false);
     setView({ fen: m.fenBefore, arrows: [arrow(m.bestUci, 'green')], evalCp: m.evalBefore });
     say(`${m.bestSan} was the move.`, storedWhy(m).replace(`${m.bestSan} is better. `, ''), 'neutral', 'best');
   }

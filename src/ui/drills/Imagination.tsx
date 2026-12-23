@@ -24,13 +24,13 @@ import type { Exercise } from '../../training/types';
 
 type Kind = 'hunt' | 'storm' | 'want' | 'target' | 'hidden' | 'sac' | 'dream';
 const KINDS: { value: Kind; label: string; text: string }[] = [
-  { value: 'hunt', label: 'Brilliant hunt', text: 'Every answer here is a move people overlook: quiet, backwards, a sacrifice or an underpromotion. Look at ALL your moves, not only the natural ones.' },
-  { value: 'storm', label: 'Candidate storm', text: 'Play as many serious candidate moves as you can in 60 seconds. You score for every one of the engine\'s top 5 you found. Breadth first, then depth.' },
-  { value: 'want', label: 'What do they want?', text: 'Step 1: imagine your opponent could move again: play their idea for them. Step 2: find your move that deals with it. This is prophylaxis, the defender\'s imagination.' },
-  { value: 'target', label: 'Target first', text: 'I name the target. Work backwards from it: which squares, lines and forcing moves get you there?' },
-  { value: 'hidden', label: 'Hidden resources', text: 'Your position looks bad. Somewhere there is a saving move: find it.' },
-  { value: 'sac', label: 'Sacrifice or not?', text: 'A sacrifice is on the board. Decide whether it works before you see the answer.' },
-  { value: 'dream', label: 'Dream setup', text: 'Tap the piece you would improve, then the square where you dream of putting it. I compare it with Stockfish\'s plan for the next moves.' },
+  { value: 'hunt', label: 'Brilliant hunt', text: 'The answer is a move most people miss: quiet, backwards or a sacrifice.' },
+  { value: 'storm', label: 'Candidate storm', text: 'Play as many good moves as you can find in 60 seconds.' },
+  { value: 'want', label: 'What do they want?', text: 'First play your opponent\'s idea for them. Then find the move that stops it.' },
+  { value: 'target', label: 'Target first', text: 'I name the target. Which move gets you there?' },
+  { value: 'hidden', label: 'Hidden resources', text: 'Your position looks bad, but one move saves it. Find it.' },
+  { value: 'sac', label: 'Sacrifice or not?', text: 'Does this sacrifice work? Decide before you see the answer.' },
+  { value: 'dream', label: 'Dream setup', text: 'Tap a piece you would improve, then its dream square.' },
 ];
 
 export function ImaginationDrills({ theme, initial }: { theme: string; initial?: string }) {
