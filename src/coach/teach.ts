@@ -102,6 +102,13 @@ export function narrate(fen: string, ucis: string[], me: Color, max = 6): Step[]
   return out;
 }
 
+/** Does this continuation take a piece (not a pawn) within its next moves? Then the exchange is not over yet. */
+function pieceFalls(at: Chess, next: string[]): boolean {
+  const c = new Chess(at.fen());
+  for (const u of next) { const m = tryMove(c, u); if (!m) return false; if (m.captured && m.captured !== 'p') return true; }
+  return false;
+}
+
 /** Where the material dust settles along a line: stop after captures are over. */
 export function settle(fen: string, ucis: string[], maxPly = 8): { plies: number; delta: number; lost: PieceSymbol[]; won: PieceSymbol[] } {
   const c = new Chess(fen);
@@ -122,7 +129,7 @@ export function settle(fen: string, ucis: string[], maxPly = 8): { plies: number
     const next = ucis[i + 1];
     const nextCaptures = next ? !!new Chess(c.fen()).moves({ verbose: true }).find((x) => x.lan === next)?.captured : false;
     if (c.isCheckmate()) break;
-    if (i >= 1 && !m.captured && !nextCaptures && !c.isCheck()) break;
+    if (i >= 1 && !m.captured && !nextCaptures && !c.isCheck() && !pieceFalls(c, ucis.slice(i + 1, i + 4))) break;
     if (i >= maxPly - 1 && !nextCaptures) break;
   }
   // The line stopped right after a capture (a short puzzle solution, say). If the
