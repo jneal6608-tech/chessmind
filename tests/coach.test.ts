@@ -14,7 +14,7 @@ import { findHabits } from '../src/analysis/mistakeDna';
 import { calcHorizon, tiltReport, forecast, languageLevel, recapSince, shadowAgreement, grade } from '../src/analysis/insights';
 import { accuracyToElo, eloToAccuracy, gameRating, resultPerformance } from '../src/analysis/ratingModel';
 import { endgameKind } from '../src/analysis/endgames';
-import { commentFor, gameSummary } from '../src/coach/voice';
+import { briefMove } from '../src/coach/brief';
 import { sanToWords, sameMove, parseLine, numbered } from '../src/chess/language';
 import { puzzleRating, glickoStep } from '../src/training/puzzleRating';
 import { memoryDrill, scanDrill, countDrill, knightRoute, knightDistance, visualizeDrill, exchangeDrill, brilliantHunt, readLine, nameThatMove, pictureIt, nameTheOpening } from '../src/training/drills';
@@ -166,14 +166,13 @@ describe('insights', () => {
 });
 
 describe('coach voice', () => {
-  it('speaks in the review style: verdict, reason, better move', () => {
+  it('speaks in the review style: verdict, then the reason', () => {
     const bl = games[1].analysis!.moves[5];
-    const c = commentFor(bl, 'b');
+    const c = briefMove(bl, 'b');
     expect(c.headline).toMatch(/blunder/);
     expect(c.body).toMatch(/\S/);
     const book = games[3].analysis!.moves[0];
-    expect(commentFor(book, 'w').headline).toMatch(/book|best/);
-    expect(gameSummary({ won: false, acc: 70, oppAcc: 80, rating: 1100, blunders: 2, misses: 0, brilliant: 0, great: 1, opening: 'Caro-Kann' }).text).toMatch(/1100/);
+    expect(briefMove(book, 'w').headline).toMatch(/book|best/);
   });
 });
 

@@ -10,7 +10,7 @@ import { CoachSays } from '../ui/Coach';
 import { ClassMark } from '../ui/ClassMark';
 import { Explained } from '../ui/Explained';
 import { SpeakButton } from '../ui/coachUi';
-import { commentFor } from '../coach/voice';
+import { briefMove } from '../coach/brief';
 import { weeklyReport } from '../analysis/weekly';
 import { grade } from '../analysis/insights';
 import { gameRating } from '../analysis/ratingModel';
@@ -35,7 +35,7 @@ export function FilmPage() {
       <CoachSays text={week.length ? `Let's watch the tape. ${rep.improved.length ? `Better this week: ${rep.improved.join('; ')}.` : ''} ${rep.needsWork.length ? `Needs work: ${rep.needsWork.join('; ')}.` : ''} ${bestGame ? `Your best game: vs ${bestGame.g.opponent.name}, played like a ${bestGame.r}.` : ''}` : 'No reviewed games this week yet. Play a few and come back for the highlight reel.'} />
       {reel.length ? (
         <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
-          {reel.map((x) => { const c = commentFor(x.m, x.g.userColor, coach.language.maxLine); return (
+          {reel.map((x) => { const c = briefMove(x.m, x.g.userColor); return (
             <Card key={x.title} title={<span className="flex items-center gap-2"><ClassMark k={x.m.cls} size={22} />{x.title}</span>}>
               <button className="block w-full" onClick={() => go(`review/${x.g.id}/${x.m.ply}`)}><MiniBoard fen={x.m.fenAfter} orientation={x.g.userColor === 'w' ? 'white' : 'black'} theme={data.settings.boardTheme} overlay={{ [x.m.uci.slice(0, 2)]: 'rgba(247,198,49,.45)', [x.m.uci.slice(2, 4)]: 'rgba(247,198,49,.7)' }} coords={false} /></button>
               <div className="mt-2 flex items-start justify-between gap-1"><p className={`text-sm font-semibold cls-${x.m.cls}`}>{c.headline}</p><SpeakButton text={`${c.headline} ${c.body}`} /></div>
