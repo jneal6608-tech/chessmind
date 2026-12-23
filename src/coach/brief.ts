@@ -82,7 +82,7 @@ export function outcome(fen: string, line: string[]): { delta: number; text: str
   return { delta: d, text };
 }
 
-const IDEA: Record<string, (piece: string) => string> = {
+export const IDEA: Record<string, (piece: string) => string> = {
   castle: () => 'Your king is safe and your rook joins the game.',
   develop: () => 'This brings a new piece into the game.',
   outpost: (p) => `No pawn can ever chase this ${p} away.`,
@@ -128,7 +128,7 @@ export function ideaShort(fen: string, uci: string, mine: boolean): string {
 }
 
 /** What the better move was for, said without naming it. */
-const INSTEAD: Record<string, string> = {
+export const INSTEAD: Record<string, string> = {
   stops_threat: 'This leaves their threat on the board.', castle: 'Getting your king safe was more important.', develop: 'Bringing out a new piece was more useful.',
   outpost: 'One of your pieces had a much stronger square.', open_file: 'Your rook had an open line to use.', seventh: 'Your rook could have reached their pawns.',
   activate: 'One of your pieces had a much better square.', trade_bad_bishop: 'You could have swapped off your worst bishop.', break: 'It was time to challenge their pawns.',

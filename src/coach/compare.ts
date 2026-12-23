@@ -34,7 +34,7 @@ export interface Comparison {
   worseResult: string;
 }
 
-function after(fen: string, ucis: string[]): Chess {
+export function after(fen: string, ucis: string[]): Chess {
   const c = new Chess(fen);
   for (const u of ucis) if (!tryMove(c, u)) break;
   return c;
@@ -63,14 +63,14 @@ function castleRights(c: Chess, side: Color) {
 }
 function bishops(c: Chess, side: Color) { return pieces(c, side).filter((p) => p.type === 'b').length; }
 
-interface Facts {
+export interface Facts {
   doubled: number; isolated: number; passed: number;
   oppDoubled: number; oppIsolated: number; oppPassed: number;
   shield: number; castle: boolean; undeveloped: number;
   mobility: number; center: number; loose: { square: Square; type: string }[];
   bishops: number; oppBishops: number;
 }
-function facts(c: Chess, me: Color): Facts {
+export function facts(c: Chess, me: Color): Facts {
   const mine = pawnInfo(c, me), theirs = pawnInfo(c, opp(me));
   return {
     doubled: mine.doubled, isolated: mine.isolated, passed: mine.passed.length,

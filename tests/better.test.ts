@@ -24,16 +24,28 @@ describe('why the other move is better', () => {
     const fen = '1r4k1/5ppp/8/8/3Q4/8/5PPP/3R2K1 w - - 0 1';
     const best = cand(fen, 9996, ['d4d8', 'b8d8', 'd1d8']), mine = cand(fen, 100, ['d1d2', 'h7h6']);
     expect(whyBetter(fen, best, mine).kind).toBe('mate');
-    const f2 = 'r3k2r/ppp2ppp/8/3q4/8/2N5/PPP2PPP/R2QR1K1 w kq - 0 1';
-    const b2 = cand(f2, 500, ['e1e8', 'a8e8', 'd1d5']), m2 = cand(f2, 200, ['d1d5', 'e8f8']);
-    void b2; void m2;
-    const f3 = '6k1/5ppp/8/3n4/8/1B6/5PPP/3QR1K1 w - - 0 1';
+    const f3 = '6k1/5pp1/7p/3n4/8/1B6/5PPP/3QR1K1 w - - 0 1';
     const r = whyBetter(f3, cand(f3, 600, ['e1e8', 'g8h7', 'b3d5']), cand(f3, 300, ['b3d5', 'g7g6']));
     expect(r.kind).toBe('order');
     expect(r.tease).toMatch(/right idea.*order/i);
     expect(r.tease).not.toMatch(/Re8/);
     expect(r.full).toMatch(/Re8\+/);
     expect(r.full).toMatch(/check/);
+  });
+  it('does not talk about order when nothing concrete changes', () => {
+    // Both sides just develop: a different order loses nothing you could point at.
+    const fen = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3';
+    expect(whyBetter(fen, cand(fen, 40, ['f1b5', 'g8f6', 'd2d3']), cand(fen, -10, ['d2d3', 'd7d6'])).kind).not.toBe('order');
+  });
+  it('does not call it a free piece when you took one first', () => {
+    const fen = '3qk3/3n4/8/8/8/8/8/3RK3 w - - 0 1';
+    const r = whyBetter(fen, cand(fen, 0, ['d1c1', 'd8e7']), cand(fen, -200, ['d1d7', 'd8d7']));
+    expect(r.full).not.toMatch(/free/);
+  });
+  it('says a piece gets attacked, without claiming it is lost', () => {
+    const fen = '4k3/8/6p1/8/2p5/1p6/8/3QK3 w - - 0 1';
+    const r = whyBetter(fen, cand(fen, 500, ['d1d4', 'e8f7']), cand(fen, 380, ['d1f3', 'g6g5']));
+    expect(r.full).not.toMatch(/in danger/);
   });
   it('compares what two trades win', () => {
     // The rook can take a pawn or a free knight.
@@ -67,6 +79,19 @@ describe('why the other move is better', () => {
       for (const t of [r.tease, r.full]) { expect(words(t), t).toBeLessThanOrEqual(24); expect(t).not.toMatch(/undefined|Stockfish|engine/); expect(t).toMatch(/\.$/); }
     }
   }, 60000);
+});
+
+describe('trades and the score', () => {
+  it('says a trade helps when you are ahead', () => {
+    // A bishop up: trading rooks is the simple way.
+    const fen = '1r1r2k1/5pp1/7p/8/8/8/1B1R1PPP/R5K1 w - - 0 1';
+    const r = whyBetter(fen, cand(fen, 600, ['d2d8', 'b8d8', 'b2c3']), cand(fen, 480, ['d2c2', 'g8h7']));
+    expect(r.full).toMatch(/^Rxd8\+ is better\. You are ahead/);
+  });
+  it('tells you what to do when both moves are fine', async () => {
+    const r = await judgeTry(e, 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'e2e4', 'd2d4');
+    expect(r.verdict).not.toBe('bad');
+  }, 30000);
 });
 
 describe('judging against the engine', () => {
