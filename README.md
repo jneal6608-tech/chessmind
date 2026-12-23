@@ -292,7 +292,7 @@ their channels and are only embedded. ChessMind is therefore GPLv3.
 
 ## Tests
 
-`npm test` runs 390 tests (Vitest, Stockfish running in Node):
+`npm test` runs 392 tests (Vitest, Stockfish running in Node):
 
 - **Rules** (`tests/rules.test.ts`): legal destinations, pins, castling (both
   sides, through/out of check, lost rights), en passant (and its expiry),

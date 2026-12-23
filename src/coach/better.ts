@@ -51,20 +51,21 @@ export function whyBetter(fen: string, best: Candidate, mine: Candidate): Why {
   if (mine.cp <= -9000 && best.cp > -9000) return { kind: 'mate', tease: 'That allows a checkmate.', full: `${M} allows a checkmate. ${B} stops it.` };
   if (best.cp >= 9000 && mine.cp < 9000) return { kind: 'mate', tease: 'There is a forced checkmate here.', full: `${B} forces checkmate. ${M} lets them out.` };
 
-  // What each line wins or loses.
   const ob = outcome(fen, best.pv), om = outcome(fen, mine.pv);
+  // Their answer explains more than the material it wins. It does something it could not do after the best move.
+  const back = !!start.get(mine.uci.slice(2, 4) as Square) && reply?.slice(2, 4) === mine.uci.slice(2, 4); // just taking back
+  const either = !!reply && bestAfter.moves({ verbose: true }).some((x) => x.lan === reply) && moveGain(bestAfter.fen(), reply) >= moveGain(mineAfter.fen(), reply); // it works against both moves
+  if (reply && !back && !either && (ob.delta <= 0 || ob.delta <= om.delta)) {
+    const t = tactic(mineAfter.fen(), reply, me);
+    const plain = !!t && t.startsWith('wins') && ob.delta > om.delta; // no fork or pin: counting the whole line says more
+    if (t && !plain && moveGain(mineAfter.fen(), reply) >= 1) return { kind: 'reply', tease: `Then ${replySan} ${t}.`, full: `After ${M}, ${replySan} ${t}. ${B} avoids that.` };
+  }
+  // What each line wins or loses.
   if (ob.delta > om.delta) {
     const first = ob.text === 'wins nothing' ? `${B} keeps everything safe.` : `${B} ${ob.delta < 0 ? 'only ' : ''}${ob.text}.`;
     return { kind: 'trade',
       tease: om.delta > 0 ? `That ${om.text}. You can win more.` : om.delta < 0 ? `That ${om.text}.` : ob.delta > 0 ? 'You can win something here.' : 'You can do better with the captures.',
       full: `${first} ${M} ${om.delta > 0 ? `only ${om.text}` : om.text}.` };
-  }
-  // Their answer does something it could not do after the best move.
-  const back = !!start.get(mine.uci.slice(2, 4) as Square) && reply?.slice(2, 4) === mine.uci.slice(2, 4); // just taking back
-  const either = !!reply && bestAfter.moves({ verbose: true }).some((x) => x.lan === reply) && moveGain(bestAfter.fen(), reply) >= moveGain(mineAfter.fen(), reply); // it works against both moves
-  if (reply && !back && !either) {
-    const t = tactic(mineAfter.fen(), reply, me);
-    if (t && moveGain(mineAfter.fen(), reply) >= 1) return { kind: 'reply', tease: `Then ${replySan} ${t}.`, full: `After ${M}, ${replySan} ${t}. ${B} avoids that.` };
   }
   return { kind: 'other', ...difference() };
 

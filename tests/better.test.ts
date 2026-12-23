@@ -151,3 +151,19 @@ describe('the right idea in the wrong order, into a mate', () => {
     expect(w.tease).toBe('That allows a checkmate. Another move has to come first.');
   });
 });
+
+describe('a fork explains more than the pawn it wins', () => {
+  it('names the fork when that is how your move loses material', () => {
+    const f = 'r1bqkb1r/pp3ppp/2n2n2/4p1N1/2B5/8/PPPP1PPP/RNBQK2R b KQkq - 1 8';
+    const w = whyBetter(f, { uci: 'f8c5', san: 'Bc5', cp: -20, pv: ['f8c5', 'c4f7', 'e8e7', 'f7b3', 'h8f8'] }, { uci: 'h7h6', san: 'h6', cp: -350, pv: ['h7h6', 'g5f7', 'd8d4', 'f7h8', 'd4c4'] });
+    expect(w.full).toBe('After h6, Nxf7 forks your rook and queen. Bc5 avoids that.');
+  });
+});
+
+describe('a plain loss is counted, not described by its first capture', () => {
+  it('gives the whole material story when the reply is no real tactic', () => {
+    const f = 'N1b3nr/ppBk1ppp/2nbp3/3p4/8/2q1pN2/P1P1BPPP/1R1Q1K1R w - - 2 13';
+    const w = whyBetter(f, { uci: 'c7d6', san: 'Bxd6', cp: 246, pv: ['c7d6', 'd7d6', 'b1b3', 'c3a5', 'c2c4'] }, { uci: 'c7b6', san: 'Bb6', cp: -5, pv: ['c7b6', 'a7b6', 'b1b3', 'c3c5', 'b3b5', 'c5a3'] });
+    expect(w.full).toBe('Bxd6 trades evenly. Bb6 loses a bishop.');
+  });
+});
