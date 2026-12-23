@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { tactic, ideaShort, briefMove, gameSummary, flipPov, missed } from '../src/coach/brief';
+import { tactic, answerWords, ideaShort, briefMove, gameSummary, flipPov, missed } from '../src/coach/brief';
 import type { MoveAnalysis } from '../src/analysis/types';
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
@@ -86,5 +86,16 @@ describe('game summary', () => {
     expect(s.text).toMatch(/2 blunders/);
     expect(words(s.text)).toBeLessThanOrEqual(20);
     expect(gameSummary({ won: true, acc: 95, oppAcc: 80, rating: 1900, blunders: 0, misses: 0, brilliant: 0, great: 0 }).mood).toBe('cool');
+  });
+});
+
+describe('after a puzzle', () => {
+  it('names the first move and what it does', () => {
+    expect(answerWords(FORK, ['d5f6', 'e8e7', 'f6h5'])).toBe('Nf6+ forks their king and rook.');
+    expect(answerWords('6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1', ['a1a8'])).toBe('Ra8# is checkmate.');
+  });
+  it('says what a quiet or sacrificing line ends with', () => {
+    // 1.Re8+ Rxe8 2.Rxe8#
+expect(answerWords('1r4k1/5ppp/8/4R3/8/8/8/4R1K1 w - - 0 1', ['e5e8', 'b8e8', 'e1e8'])).toBe('Re8+ leads to checkmate.');
   });
 });

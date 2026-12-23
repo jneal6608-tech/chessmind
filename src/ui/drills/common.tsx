@@ -47,13 +47,12 @@ export function DrillLayout({ board, side }: { board: ReactNode; side: ReactNode
   const c = useContext(Ctx);
   const ok = c.marks.filter(Boolean).length;
   return (
-    <BoardLayout board={board} panel={
+    <BoardLayout board={board} coach={c.intro && <CoachSays size={48}>{c.intro}</CoachSays>} panel={
       <Panel title={c.title} icon={c.icon} back={c.back} right={<span className="flex items-center gap-2 text-sm">{c.right}{c.marks.length > 0 && <span className="font-extrabold tabular-nums" title="Right answers this session">{ok}/{c.marks.length}</span>}</span>}
         footer={c.marks.length > 0 ? <div className="flex h-5 items-center gap-1 overflow-hidden">{c.marks.slice(-14).map((m, i) => <Icon key={i} name={m ? 'check' : 'cross'} size={20} />)}</div> : undefined}>
         <div className="flex flex-col gap-4">
           {c.kinds && <div className="scroll-thin -mx-1 flex gap-1.5 overflow-x-auto px-1 py-1 wide:flex-wrap wide:overflow-visible">{c.kinds.map((k) => <button key={k.value} aria-pressed={k.value === c.kind} onClick={() => c.onKind?.(k.value)} className={`btn btn-sm shrink-0 ${k.value === c.kind ? '!bg-ink-600 outline outline-2 outline-brass-400' : ''}`}>{k.label}</button>)}</div>}
           {c.extra}
-          {c.intro && <div className="order-last wide:order-none"><CoachSays size={52}>{c.intro}</CoachSays></div>}
           <div className="space-y-2">{side}</div>
         </div>
       </Panel>} />

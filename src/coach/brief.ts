@@ -82,6 +82,19 @@ export function outcome(fen: string, line: string[]): { delta: number; text: str
   return { delta: d, text };
 }
 
+/** What a puzzle's answer does, in one sentence: "Nf6+ forks their king and rook." */
+export function answerWords(fen: string, line: string[]): string {
+  const c = new Chess(fen), mv = line[0] ? tryMove(c, line[0]) : null;
+  if (!mv) return '';
+  const t = tactic(fen, line[0], mv.color);
+  if (t === 'is checkmate') return `${mv.san} ${t}.`;
+  for (const u of line.slice(1)) if (!tryMove(c, u)) break;
+  if (c.isCheckmate()) return `${mv.san} leads to checkmate.`;
+  if (t) return `${mv.san} ${t}.`;
+  const o = outcome(fen, line);
+  return o.delta > 0 ? `${mv.san} ${o.text}.` : `${mv.san} is the move. ${ideaShort(fen, line[0], true)}`;
+}
+
 export const IDEA: Record<string, (piece: string) => string> = {
   castle: () => 'Your king is safe and your rook joins the game.',
   develop: () => 'This brings a new piece into the game.',

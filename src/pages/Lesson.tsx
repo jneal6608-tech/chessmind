@@ -1,13 +1,13 @@
 // ONE LESSON: watch the video, go through the idea on the board with the
 // coach, then solve challenges at your level. Ideas, tactics and endgames all
 // use this screen.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
-import { BoardLayout, Panel, Page, Empty, Spinner, Bar } from '../ui/common';
+import { BoardLayout, Panel, More, Page, Empty, Spinner, Bar } from '../ui/common';
 import { Icon } from '../ui/Icon';
 import { Board, type Arrow } from '../ui/Board';
 import { MiniBoard } from '../ui/MiniBoard';
-import { CoachSays, type Mood } from '../ui/Coach';
+import { CoachSays } from '../ui/Coach';
 import { Explained } from '../ui/Explained';
 import { VideoPlayer, VideoRow, useWatched } from '../ui/Video';
 import { PuzzleSet } from '../ui/PuzzleSet';
@@ -25,9 +25,14 @@ import { decodePuzzle, loadNear, puzzleSet } from '../training/library';
 import { buildPath } from '../training/path';
 import { weakThemes } from '../training/weakThemes';
 import { coachEngine } from '../engine/browser';
-import { scoreOf, winPct, EngineCancelled } from '../engine/uci';
+import { judgeTry, tryWords } from '../coach/better';
+import { answerWords } from '../coach/brief';
+import { buildHints } from '../coach/hints';
+import { Says, SideMark, type Said } from '../ui/Says';
+import { WhyNot } from '../ui/WhyNot';
+import { badgeFor } from '../ui/classes';
 import { tryMove, uid, sanOf } from '../chess/util';
-import { storyFor, tryIdea, type Verdict } from '../coach/teach';
+import { storyFor } from '../coach/teach';
 import { levelFor } from '../coach/explain';
 import { go } from '../services/router';
 import { playSound } from '../services/sound';
@@ -43,17 +48,16 @@ async function tacticLesson(theme: string, rating: number): Promise<Principle> {
   const pool = [...await loadNear(easy, 250)].filter((r) => r.themes.includes(theme) && r.moves.length <= 6).sort((a, b) => Number(b.theme === theme) - Number(a.theme === theme) || a.rating - b.rating);
   const rows = (pool.length >= 3 ? pool : [...pool, ...(await loadNear(rating, 400)).filter((r) => r.themes.includes(theme) && !pool.includes(r))]).slice(0, 12);
   const ex = rows.sort(() => Math.random() - 0.5).slice(0, 3).map(decodePuzzle);
-  const name = THEME_LABEL[theme].toLowerCase();
   const sans = ex.map((e) => sanOf(e.fen, e.solution[0]));
   const arrow = (e: (typeof ex)[number]) => [`${e.solution[0].slice(0, 4)}:green`];
   const steps: LessonStep[] = [];
   if (ex[0]) {
     const st = storyFor(ex[0].fen, ex[0].solution, ex[0].fen.split(' ')[1] as 'w' | 'b', 'beginner');
-    steps.push({ say: g.what, fen: ex[0].fen }, { say: `Here it is ${sans[0]}. ${st.steps.map((s) => s.text).join(' ')} Result: ${st.result}.`, arrows: arrow(ex[0]) });
+    steps.push({ say: g.what, fen: ex[0].fen }, { say: answerWords(ex[0].fen, ex[0].solution), more: `${st.steps.map((x) => x.text).join(' ')} Result: ${st.result}.`, arrows: arrow(ex[0]) });
   } else steps.push({ say: g.what });
-  steps.push({ say: `How to spot it: ${g.spot}` });
-  ex.slice(1).forEach((e, i) => steps.push({ say: i ? 'One more. Same idea, new position.' : `Ask yourself: ${g.ask.join(' ')}`, fen: e.fen, task: { prompt: `${e.fen.split(' ')[1] === 'w' ? 'White' : 'Black'} to move. Find the idea.`, answers: [sans[i + 1]], hint: g.ask[0], success: `Yes, ${name}. ${e.explanation[0].toUpperCase()}${e.explanation.slice(1)}.` } }));
-  steps.push({ say: `The classic mistake: ${g.trap}${g.deeper ? ` ${g.deeper}` : ''}` });
+  steps.push({ say: `How to spot it: ${g.spot[0].toLowerCase()}${g.spot.slice(1)}`, more: g.ask.length > 1 ? `Ask yourself: ${g.ask.join(' ')}` : undefined });
+  ex.slice(1).forEach((e, i) => steps.push({ say: i ? 'One more. Same idea, new position.' : g.ask[0], fen: e.fen, task: { prompt: `${e.fen.split(' ')[1] === 'w' ? 'White' : 'Black'} to move.`, answers: [sans[i + 1]], hint: buildHints(e.fen, e.solution[0])[0].text, success: answerWords(e.fen, e.solution) } }));
+  steps.push({ say: `The classic mistake: ${g.trap[0].toLowerCase()}${g.trap.slice(1)}`, more: g.deeper });
   return { id: `t-${theme}`, title: THEME_LABEL[theme], category: 'Attack & defence', level: 'club', rule: g.what, steps, takeaways: [g.spot, ...g.ask], fixes: [], practise: [theme] };
 }
 function endgameLesson(id: string): Principle {
@@ -91,7 +95,7 @@ function Flow({ l, p, data, coach }: { l: LessonRef; p: Principle; data: AppData
   if (stage === 'practise' && l.kind === 'endgame') return <Solver ex={BANK_BY_ID.get(`theory-${l.id.slice(2)}`)!} mode="endgame" title={l.title} icon="king" back={() => setStage('learn')} onNext={() => setStage('done')} />;
   if (stage === 'practise') return (
     <PuzzleSet data={data} mode="lesson" load={() => puzzleSet({ themes: l.practise, count: 5, rating: data.strength.rating, seen: new Set(data.attempts.map((a) => a.exerciseId)) })} onEnd={(right, total) => { setSet({ right, total }); setStage('done'); }}>
-      {(s) => <BoardLayout board={s.board} panel={<Panel {...head} footer={s.footer}>{s.body}</Panel>} />}
+      {(s) => <BoardLayout board={s.board} coach={s.coach} panel={<Panel {...head} footer={s.footer}>{s.body}</Panel>} />}
     </PuzzleSet>
   );
   if (stage === 'learn') return <Steps p={p} data={data} words={coach.language.words} head={head} onEnd={(right, total) => { setFirst({ right, total }); after(); }} />;
@@ -172,9 +176,11 @@ function Steps({ p, data, words, head, onEnd }: { p: Principle; data: AppData; w
   const fens = useMemo(() => positions(p.steps), [p.id]);
   const [i, setI] = useState(0);
   const [fen, setFen] = useState(fens[0]);
-  const [state, setState] = useState<'idle' | 'checking' | 'right' | 'wrong' | 'shown'>('idle');
-  const [msg, setMsg] = useState('');
-  const [why, setWhy] = useState<Verdict | null>(null);
+  const [state, setState] = useState<'idle' | 'checking' | 'right' | 'shown'>('idle');
+  const [said, setSaid] = useState<Said | null>(null);
+  const [badge, setBadge] = useState<ReturnType<typeof badgeFor> | null>(null);
+  const [tried, setTried] = useState<{ uci: string; san: string } | null>(null);
+  const token = useRef(0);
   const [last, setLast] = useState<[string, string] | undefined>();
   // First-try result of each challenge step (step index -> solved first try?)
   const [results, setResults] = useState<Record<number, boolean>>({});
@@ -191,14 +197,14 @@ function Steps({ p, data, words, head, onEnd }: { p: Principle; data: AppData; w
   const task = step.task;
   const base = fens[i];
   const side = new Chess(base).turn();
-  useEffect(() => { setFen(base); setState('idle'); setMsg(''); setWhy(null); setLast(lastMoveOf(step)); setTries(0); }, [i]);
+  useEffect(() => { setFen(base); setState('idle'); setSaid(null); setBadge(null); setTried(null); setLast(lastMoveOf(step)); setTries(0); return () => { token.current++; }; }, [i]);
   function scoreTask(success: boolean) {
     if (i in results) return; // only the first attempt counts
     setResults((r) => ({ ...r, [i]: success }));
     void ATT.add({ id: uid(), exerciseId: `lesson:${p.id}:${i}`, date: Date.now(), success, timeMs: Date.now() - t0, theme: 'lesson', kind: 'lesson', rating: LEVEL_RATING[p.level], hints: 0, mode: 'lesson' });
   }
 
-  const arrows: Arrow[] = state === 'right' || state === 'wrong' ? [] : (step.arrows ?? []).map((a) => {
+  const arrows: Arrow[] = state === 'right' ? [] : (step.arrows ?? []).map((a) => {
     const [mv, color] = a.split(':');
     return { from: mv.slice(0, 2), to: mv.slice(2, 4), color: (color as Arrow['color']) ?? 'green' };
   });
@@ -209,33 +215,35 @@ function Steps({ p, data, words, head, onEnd }: { p: Principle; data: AppData; w
     const c = new Chess(base);
     const mv = tryMove(c, uci);
     if (!mv) return;
-    setFen(c.fen()); setLast([mv.from, mv.to]); setWhy(null);
-    if (task.answers.includes(mv.san)) { win(mv.san, mv.san === task.answers[0]); return; }
-    // Not in the list: ask Stockfish whether it is just as good.
-    setState('checking'); setMsg('Checking your move with Stockfish…');
-    try {
-      const best = (await coachEngine.analyze(base, { depth: 14 })).lines[0];
-      const after = c.isGameOver() ? null : (await coachEngine.analyze(c.fen(), { depth: 13 })).lines[0];
-      const wB = winPct(scoreOf(best)), wM = after ? winPct(-scoreOf(after)) : (c.isCheckmate() ? 100 : 50);
-      if (wB - wM <= 3) { win(mv.san, false, true); return; }
-      setState('wrong'); playSound('bad'); setTries((n) => n + 1); scoreTask(false);
-      setMsg(`${mv.san} is not it. ${task.wrong ?? ''}`.trim());
-      const v = await tryIdea(coachEngine, base, uci, level);
-      setWhy(v);
-    } catch (e) {
-      if (!(e instanceof EngineCancelled)) { setState('wrong'); setMsg(`${mv.san} is not the move I was looking for. ${task.hint}`); }
-    }
+    setFen(c.fen()); setLast([mv.from, mv.to]);
+    if (task.answers.includes(mv.san)) { win(mv.san); return; }
+    // Not in the list: how does it compare with the lesson's move?
+    const t = ++token.current;
+    setState('checking'); setSaid({ headline: `${mv.san}?`, body: 'Let me check.', mood: 'thinking', tone: 'good' });
+    const main = new Chess(base).move(task.answers[0]).lan;
+    const r = await judgeTry(coachEngine, base, main, uci).catch(() => null);
+    if (t !== token.current) return;
+    if (r?.verdict === 'best') { win(mv.san, true); return; }
+    const good = r?.verdict === 'good';
+    const w = r ? tryWords(r) : { headline: `${mv.san} is not the move.`, body: 'Try again.' };
+    setSaid({ headline: w.headline, body: !good && task.wrong ? `${task.wrong} Try again.` : w.body, mood: good ? 'neutral' : 'concerned', tone: good ? 'good' : 'mistake', k: good ? 'good' : 'mistake' });
+    setBadge(badgeFor(mv.to, good ? 'good' : 'mistake')); setTried({ uci, san: mv.san });
+    playSound(good ? 'good' : 'bad');
+    if (!good) { setTries((n) => n + 1); scoreTask(false); }
+    setTimeout(() => { if (t !== token.current) return; setFen(base); setLast(undefined); setBadge(null); setState('idle'); }, 1300);
   }
-  function win(san: string, main: boolean, engine = false) {
+  function win(san: string, other = false) {
     setState('right'); playSound('good'); scoreTask(tries === 0);
-    setMsg(main ? task!.success : engine ? `${san} works too: Stockfish rates it as good as the main idea. The lesson move was ${task!.answers[0]}. ${task!.success}` : `${san} is good too. ${task!.success}`);
+    setSaid({ headline: other ? `${san} works too!` : `${san}, correct!`, body: task!.success, mood: 'cool', tone: 'best', k: 'best' });
   }
+  function hint() { setTries((n) => n + 1); setSaid({ headline: 'Hint.', body: task!.hint, mood: 'thinking', tone: 'good' }); }
   function show() {
+    token.current++;
     scoreTask(false);
     const c = new Chess(base);
     const mv = c.move(task!.answers[0]);
-    setFen(c.fen()); setLast([mv.from, mv.to]); setState('shown'); setWhy(null);
-    setMsg(`The answer: ${mv.san}. ${task!.success}`);
+    setFen(c.fen()); setLast([mv.from, mv.to]); setBadge(null); setState('shown');
+    setSaid({ headline: `The answer is ${mv.san}.`, body: task!.success, mood: 'neutral', tone: 'best', k: 'best' });
   }
   function next() {
     if (i < p.steps.length - 1) setI(i + 1);
@@ -246,41 +254,37 @@ function Steps({ p, data, words, head, onEnd }: { p: Principle; data: AppData; w
       playSound('good'); onEnd(right, total);
     }
   }
-  const mood: Mood = state === 'right' ? 'cool' : state === 'wrong' ? 'concerned' : state === 'checking' ? 'thinking' : task ? 'thinking' : 'neutral';
   const canGoOn = !task || state === 'right' || state === 'shown';
 
   return (
     <BoardLayout
-      board={<Board fen={fen} orientation={side === 'w' ? 'white' : 'black'} movable={task && (state === 'idle' || state === 'wrong') && !replaying ? (side === 'w' ? 'white' : 'black') : 'none'}
+      coach={<Says c={said ?? { headline: task ? task.prompt : '', body: step.say, mood: task ? 'thinking' : 'neutral', tone: 'good' }} mark={!said && task ? <SideMark side={side} /> : undefined} voice={data.settings.voice} />}
+      board={<Board fen={fen} badge={badge ?? undefined} orientation={side === 'w' ? 'white' : 'black'} movable={task && state === 'idle' && !replaying ? (side === 'w' ? 'white' : 'black') : 'none'}
         onMove={onMove} lastMove={last} arrows={arrows} highlights={highlights} theme={data.settings.boardTheme} coords={data.settings.showCoords} />}
       panel={(
         <Panel {...head} footer={(
           <div className="flex gap-2">
             <button className="btn" disabled={i === 0} onClick={() => setI(i - 1)} aria-label="Previous step">Back</button>
-            {task && state === 'wrong' && <button className="btn flex-1" onClick={() => { setFen(base); setState('idle'); setMsg(`Hint: ${task.hint}`); setWhy(null); setLast(undefined); }}>Try again</button>}
-            {task && !canGoOn && <button className="btn flex-1" onClick={show}>Show me</button>}
+            {task && !canGoOn && <button className="btn flex-1" onClick={hint}><Icon name="bulb" size={20} />Hint</button>}
+            {task && !canGoOn && <button className="btn flex-1 whitespace-nowrap" onClick={show}>Show answer</button>}
             {canGoOn && <button className="btn btn-primary flex-1" onClick={next}>{i < p.steps.length - 1 ? 'Next' : 'Finish'}</button>}
           </div>
         )}>
           <div className="mb-3 flex items-center gap-2"><Bar value={i + 1} max={p.steps.length} /><span className="shrink-0 text-xs text-ink-300 tabular-nums">{i + 1}/{p.steps.length}</span></div>
-          <CoachSays mood={mood} size={56}>
-            <Explained text={step.say} />
-            {step.moves && words && <span className="mt-2 block text-xs text-ink-400">In words: {lineToWords(parseLine(step.moves)).join(' · ')}</span>}
-          </CoachSays>
-          {task && <div className="mt-3 flex items-center gap-3 rounded-lg bg-ink-900 p-3"><Icon name="target" size={28} /><span className="font-extrabold">{task.prompt}</span></div>}
           {prev && (state === 'idle' || !task) && (
-            <div className="mt-3 flex items-center gap-2 rounded-lg bg-ink-900 px-3 py-2 text-sm">
+            <div className="flex items-center gap-2 rounded-lg bg-ink-900 px-3 py-2 text-sm">
               <span className="flex-1 text-ink-300">Last move: <b className="text-ink-100">{prev.san}</b> by {prev.by}</span>
               <button className="btn btn-sm" disabled={replaying || fen !== base} onClick={replay}>Replay it</button>
             </div>
           )}
-          {msg && <div className={`mt-3 flex items-start gap-2 rounded-lg p-3 text-sm ${state === 'right' || state === 'shown' ? 'bg-brass-600/30' : state === 'wrong' ? 'bg-blunder/20' : 'bg-ink-900'}`}>{(state === 'right' || state === 'wrong') && <Icon name={state === 'right' ? 'check' : 'cross'} size={22} />}<span className="min-w-0 flex-1"><Explained text={msg} /></span></div>}
-          {why && !why.ok && (
-            <div className="mt-2 rounded-lg bg-ink-900 p-3 text-sm">
-              <p className="text-ink-100"><Explained text={why.reason} /></p>
-              <ol className="mt-1 space-y-0.5">{why.story.slice(0, 5).map((st, j) => <li key={j} className="text-ink-300"><span className="mr-1 text-ink-400">{j + 1}.</span><Explained text={st.text} /></li>)}</ol>
-              <p className="mt-1 text-ink-300">Result: <b className="text-ink-100">{why.result}</b>.</p>
-            </div>
+          {(said && task || step.more || step.moves && words || tried) && (
+            <More key={i} className="mt-2">
+              {said && task && <p className="rounded-lg bg-ink-900 p-3 text-sm"><Explained text={step.say} /></p>}
+              {step.more && <p className="rounded-lg bg-ink-900 p-3 text-sm"><Explained text={step.more} /></p>}
+              {canGoOn && task?.more && <p className="rounded-lg bg-ink-900 p-3 text-sm"><Explained text={task.more} /></p>}
+              {step.moves && words && <p className="text-xs text-ink-400">In words: {lineToWords(parseLine(step.moves)).join(' · ')}</p>}
+              {tried && <WhyNot fen={base} uci={tried.uci} san={tried.san} level={level} />}
+            </More>
           )}
         </Panel>
       )}

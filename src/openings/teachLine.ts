@@ -6,11 +6,14 @@
 import { Chess, type Square } from 'chess.js';
 import { PIECE_NAME, tryMove, attackedPieces, fileOf, rankOf, sqOf, onBoard, opp } from '../chess/util';
 import { moveIdeas, mobilityOf } from '../coach/positional';
+import { ideaShort } from '../coach/brief';
 
 export interface MoveTeaching {
   san: string;
-  /** Full explanation: what the move does and why. */
+  /** What the coach says: the course's note or what the move is for, at most 20 words. */
   text: string;
+  /** The full explanation, when there is more to say. */
+  more?: string;
   /** The idea without naming the move, for "find the move that..." prompts. */
   clue: string;
   mine: boolean;
@@ -61,6 +64,14 @@ function attackedPiecesAfter(c: Chess, uci: string) {
   const x = new Chess(c.fen());
   const m = tryMove(x, uci);
   return m ? attackedPieces(x, m.to) : [];
+}
+
+/** As many whole sentences as fit in 20 words; '' when even the first is longer. */
+export function shorten(t: string, max = 20): string {
+  const n = (x: string) => x.split(/\s+/).filter(Boolean).length;
+  let out = '';
+  for (const s of t.trim().split(/(?<=[a-z)][.!?])\s+/)) { const next = out ? `${out} ${s}` : s; if (n(next) > max) break; out = next; }
+  return out;
 }
 
 export function teachMove(fenBefore: string, uci: string, myColor: 'w' | 'b', note?: string): MoveTeaching {
@@ -118,16 +129,17 @@ export function teachMove(fenBefore: string, uci: string, myColor: 'w' | 'b', no
   if (!reasons.length && (mv.piece === 'n' || mv.piece === 'b') && mv.from[1] !== (mv.color === 'w' ? '1' : '8')) reasons.push(`it re-routes the ${PIECE_NAME[mv.piece]} to a better square (${mobilityOf(before, mv.from)} → ${mobilityOf(after, mv.to)} squares)`);
 
   const why = reasons.length ? capFirst(dedupe(reasons).slice(0, 3).join('; ')).replace(/[.]+$/, '') + '.' : '';
-  const text = [note, why].filter(Boolean).join(' ');
-  const clue = note ? note.replace(/\b[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=[QRBN])?[+#]?/g, (m) => (m === mv.san ? 'this' : m))
+  const full = [note, why].filter(Boolean).join(' ');
+  const text = (note && shorten(note)) || ideaShort(fenBefore, uci, mine);
+  const clue = note && shorten(note) ? shorten(note).replace(/\b[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=[QRBN])?[+#]?/g, (m) => (m === mv.san ? 'this' : m))
     : clueKey && CLUE[clueKey] ? CLUE[clueKey]
     : clueKey === 'centre' ? 'Fight for the centre with a pawn.'
     : clueKey === 'opens' ? 'Open a line for one of your pieces.'
     : clueKey === 'prophylaxis' ? 'Take an important square away from their pieces.'
-    : clueKey === 'capture' ? 'Take back / capture.'
+    : clueKey === 'capture' ? 'There is something to take.'
     : clueKey === 'attack' ? 'Develop with an attack on one of their pieces.'
     : 'Find the natural move in this structure.';
-  return { san: mv.san, text: text || `${mv.san}: a natural developing move.`, clue, mine };
+  return { san: mv.san, text, more: full && full !== text ? full : undefined, clue, mine };
 }
 
 function attackedSquares(c: Chess, sq: string): string[] {

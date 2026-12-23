@@ -1,8 +1,7 @@
-// Shown after every puzzle: the idea, why your move failed, why the answer works.
+// Behind "Why it works" after a puzzle: the idea, why your move failed, why the answer works.
 import { useEffect, useMemo, useState } from 'react';
 import type { Exercise } from '../training/types';
 import type { PuzzleOutcome } from './PuzzleBoard';
-import { CoachSays } from './Coach';
 import { Explained } from './Explained';
 import { Spinner } from './common';
 import { THEME_LABEL } from '../training/themes';
@@ -24,10 +23,8 @@ export function PuzzleLesson({ ex, res, level, weak }: { ex: Exercise; res: Puzz
   }, []);
   return (
     <div className="space-y-3">
-      <CoachSays mood={res.success ? 'happy' : 'concerned'}>
-        <b>{THEME_LABEL[ex.theme] ?? 'The idea'}</b>{guide && <p className="mt-1"><Explained text={guide.what} /></p>}
-        {!res.success && weak && <p className="mt-1 font-bold">{weak} We'll keep coming back to it.</p>}
-      </CoachSays>
+      <div className="rounded-lg bg-ink-900 p-3 text-sm"><div className="label">{THEME_LABEL[ex.theme] ?? 'The idea'}</div>{guide && <p className="mt-1"><Explained text={guide.what} /></p>}
+        {!res.success && weak && <p className="mt-1 font-bold">{weak} We'll keep coming back to it.</p>}</div>
       {!res.success && res.wrongMove && (
         <div className="rounded-lg bg-blunder/10 p-3 text-sm"><div className="label">Why your move doesn't work</div>{why ? <p className="mt-1"><Explained text={why.reason || `It ends with: ${why.result}.`} /></p> : <p className="mt-1 flex items-center gap-2 text-ink-300"><Spinner /> Checking it…</p>}</div>
       )}

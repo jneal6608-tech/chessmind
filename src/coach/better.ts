@@ -5,7 +5,7 @@
 // looking; `full` is for once you have found it or asked to see it.
 import { Chess, type Square } from 'chess.js';
 import type { UciEngine } from '../engine/uci';
-import { winPct } from '../engine/uci';
+import { scoreOf, winPct } from '../engine/uci';
 import { PIECE_NAME, VAL, material, opp, pieces, sanOf, tryMove, attackedPieces } from '../chess/util';
 import { moveGain } from '../chess/tactics';
 import { after, analyzeCandidates, facts, type Candidate } from './compare';
@@ -104,8 +104,8 @@ export function whyBetter(fen: string, best: Candidate, mine: Candidate): Why {
   }
 }
 
-/** Search both moves equally deep and judge yours. */
-export async function judgeTry(engine: UciEngine, fen: string, bestUci: string, uci: string, depth = 14): Promise<Try> {
+/** Search both moves equally deep and judge yours. `line`: the whole answer when it is known (a puzzle), so a deep sacrifice counts for what it wins in the end. */
+export async function judgeTry(engine: UciEngine, fen: string, bestUci: string, uci: string, depth = 14, line?: string[]): Promise<Try> {
   const c = new Chess(fen);
   const mv = tryMove(c, uci);
   if (!mv) throw new Error('illegal move');
@@ -115,6 +115,14 @@ export async function judgeTry(engine: UciEngine, fen: string, bestUci: string, 
   const cs = await analyzeCandidates(engine, fen, [bestUci, uci], depth);
   const best = cs.find((x) => x.uci === bestUci), mine = cs.find((x) => x.uci === uci);
   if (!best || !mine) throw new Error('no line');
+  if (line && line.length % 2 === 1) {
+    const end = new Chess(fen);
+    if (line.every((u) => tryMove(end, u))) {
+      const l = end.isGameOver() ? null : (await engine.analyze(end.fen(), { depth })).lines[0];
+      const cp = end.isCheckmate() ? 10000 - line.length : l ? -scoreOf(l) : 0;
+      if (cp > best.cp) { best.cp = cp; best.pv = [...line, ...(l?.pv ?? [])]; }
+    }
+  }
   const verdict = judge(best.cp, mine.cp);
   if (verdict === 'best') { const t = ideaShort(fen, uci, true); return { verdict, kind: 'other', tease: t, full: t, mine, best }; }
   return { verdict, ...whyBetter(fen, best, mine), mine, best };

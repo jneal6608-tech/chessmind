@@ -23,7 +23,7 @@ import { games as G, attempts as AT, srs as SRS } from '../store/db';
 import { download } from '../services/importer';
 import { levelFor, explainMove } from '../coach/explain';
 import { storyFor, type Step } from '../coach/teach';
-import { briefMove, gameSummary, ideaShort, outcome, type Comment } from '../coach/brief';
+import { briefMove, gameSummary, ideaShort, outcome } from '../coach/brief';
 import { judgeTry, tryWords, whyBetter } from '../coach/better';
 import { IdeaLab } from '../ui/IdeaLab';
 import { AnalysisBoard } from '../ui/AnalysisBoard';
@@ -32,11 +32,10 @@ import { WhyBetter } from '../ui/WhyBetter';
 import { compareMoves, type Comparison } from '../coach/compare';
 import { CoachSays, type Mood } from '../ui/Coach';
 import { Explained } from '../ui/Explained';
-import { SpeakButton, speak } from '../ui/coachUi';
+import { Says, type Said } from '../ui/Says';
 import { go } from '../services/router';
 import { tryMove, uid, sanOf, START_FEN } from '../chess/util';
 import { coachEngine } from '../engine/browser';
-import { EngineCancelled } from '../engine/uci';
 import { gameRating } from '../analysis/ratingModel';
 import { shadowAgreement, SHADOW_TARGET } from '../analysis/insights';
 import { scoreFor } from '../analysis/strength';
@@ -275,20 +274,6 @@ function storedComparison(m: MoveAnalysis): Comparison | null {
   try { return compareMoves(m.fenBefore, best, mine); } catch { return null; }
 }
 type Tool = 'none' | 'retry' | 'best' | 'line';
-type Said = Comment & { k?: MoveClass };
-/** The coach's bubble: verdict in bold, then one reason. */
-function Says({ c, k, voice }: { c: Comment; k?: MoveClass; voice?: boolean }) {
-  const text = `${c.headline} ${c.body}`.trim();
-  useEffect(() => { if (voice) speak(text); }, [text]);
-  return (
-    <div className="flex items-start gap-1">
-      <CoachSays className="flex-1" mood={c.mood} size={48}>
-        <div className="flex items-start gap-2">{k && <ClassMark k={k} size={22} />}<span className="min-w-0"><b className={k ? `cls-${k}` : ''}>{c.headline}</b> <Explained text={c.body} /></span></div>
-      </CoachSays>
-      <SpeakButton text={text} />
-    </div>
-  );
-}
 const arrow = (u: string, color: Arrow['color']): Arrow => ({ from: u.slice(0, 2), to: u.slice(2, 4), color });
 /** Why the best move beats the one played, from the stored lines. */
 function storedWhy(m: MoveAnalysis) {
@@ -456,8 +441,8 @@ function Retry({ m, setView, setSaid, done, onClose, onFound, onResult }: { m: M
       say(w.headline, w.body, r.verdict === 'good' ? 'neutral' : 'concerned', r.verdict === 'good' ? 'good' : 'mistake');
       if (r.verdict === 'bad' && !missed.current) { missed.current = true; onResult?.(false); }
       setTimeout(() => { if (t === token.current) { setState('try'); show(); } }, 1300);
-    } catch (e) {
-      if (e instanceof EngineCancelled || t !== token.current) return;
+    } catch {
+      if (t !== token.current) return;
       setState('try'); show(); say('I could not check that move.', 'Try it once more.', 'neutral');
     }
   }

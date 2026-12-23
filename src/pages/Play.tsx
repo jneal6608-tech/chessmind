@@ -18,7 +18,9 @@ import { games, kv } from '../store/db';
 import { useAppData } from '../services/data';
 import { analyzeSoon, setAnalysisPaused } from '../services/analysisQueue';
 import { playSound } from '../services/sound';
-import { tryMove, uid, opp } from '../chess/util';
+import { tryMove, uid, opp, sanOf } from '../chess/util';
+import { ideaShort, type Comment } from '../coach/brief';
+import { whyBetter } from '../coach/better';
 import { identifyOpening } from '../openings/identify';
 import { scoreFor } from '../analysis/strength';
 import { go } from '../services/router';
@@ -61,7 +63,7 @@ interface Live {
   /** Rewind & replay / finish-what-you-started: the game starts from this position. */
   startFen?: string;
   /** Coach mode: feedback on your last move. */
-  feedback?: { ply: number; cls: MoveClass; san: string; bestSan: string; bestUci: string; text: string } | null;
+  feedback?: { ply: number; cls: MoveClass; san: string; said: Comment } | null;
   /** Opening-line practice: the bot plays these moves while you stay in the line. */
   book?: { lineId: string; name: string; uci: string[]; notes: Record<number, string>; deviated?: { ply: number; book: string; played: string } };
 }
@@ -286,11 +288,14 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
       const second = b.lines[1];
       const cls = classOf(winLoss, { book: isBookPosition(after.fen()), forced: new Chess(fenBefore).moves().length === 1, bestPlayed, missed: false, nearBest: !!second && second.pv[0] === uci && winPct(bestCp) - winPct(scoreOf(second)) < 2,
         onlyMove: bestPlayed && !!second && winPct(bestCp) - winPct(scoreOf(second)) >= 15 && winPct(bestCp) > 15 && winPct(bestCp) < 90 });
-      const bestSan = new Chess(fenBefore).move({ from: best.pv[0].slice(0, 2), to: best.pv[0].slice(2, 4), promotion: (best.pv[0][4] ?? undefined) as 'q' | undefined }).san;
-      const reply = a?.lines[0]?.pv[0];
-      const replySan = reply ? new Chess(after.fen()).move({ from: reply.slice(0, 2), to: reply.slice(2, 4), promotion: (reply[4] ?? undefined) as 'q' | undefined }).san : '';
-      const text = ['blunder', 'mistake'].includes(cls) ? `${mv.san} is ${cls === 'blunder' ? 'a blunder' : 'a mistake'}.${replySan ? ` They can answer ${replySan}.` : ''} ${bestSan} was better.` : cls === 'inaccuracy' ? `${mv.san} is an inaccuracy; ${bestSan} was more precise.` : cls === 'great' ? `${mv.san}: great move, the only good one!` : cls === 'best' ? `${mv.san} is the best move.` : cls === 'book' ? `${mv.san}: book move.` : `${mv.san} is ${cls}.`;
-      setLive((l) => (l && l.id === id && l.moves.length > ply ? { ...l, feedback: { ply, cls, san: mv.san, bestSan, bestUci: best.pv[0], text } } : l));
+      const can = { headline: `${mv.san} is ${/^[aeiou]/.test(cls) ? 'an' : 'a'} ${cls}.`, mood: 'concerned' as Mood };
+      let said: Comment;
+      if (['blunder', 'mistake', 'inaccuracy', 'good'].includes(cls) && !bestPlayed) {
+        // Say why without naming the better move, so there is something left to find.
+        const t = whyBetter(fenBefore, { uci: best.pv[0], san: sanOf(fenBefore, best.pv[0]), cp: Math.max(bestCp, mine), pv: best.pv }, { uci, san: mv.san, cp: mine, pv: [uci, ...(a?.lines[0]?.pv ?? [])] });
+        said = cls === 'good' ? { headline: `${mv.san} is good, but there is a better move.`, body: t.tease, mood: 'neutral', tone: cls } : { ...can, body: t.tease, tone: cls };
+      } else said = { headline: cls === 'great' ? `${mv.san} is a great move!` : cls === 'book' ? `${mv.san} is a book move.` : cls === 'forced' ? `${mv.san} is forced.` : `${mv.san} is ${cls}.`, body: cls === 'forced' ? 'It is the only legal move.' : ideaShort(fenBefore, uci, true), mood: 'happy', tone: cls };
+      setLive((l) => (l && l.id === id && l.moves.length > ply ? { ...l, feedback: { ply, cls, san: mv.san, said } } : l));
       if (['blunder', 'mistake'].includes(cls)) playSound('bad');
     } catch { /* engine busy */ }
   }
@@ -358,18 +363,21 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
     ? <PlayerBar name={`${data?.settings.playerName || 'You'}${data ? ` (${data.strength.rating})` : ''}`} avatar={<CoachAvatar size={34} mood="cool" />} right={clock(c)} />
     : <PlayerBar name={<>{nemesis ? 'Nemesis' : level.name} ({level.elo})</>} sub={thinking ? 'Thinking' : pers.name} avatar={<BotFace level={level.id} style={pers.id} nemesis={nemesis} size={36} />} right={clock(c)} />);
   const won = live.over && live.over.result !== '1/2-1/2' && (live.over.result === '1-0') === (live.userColor === 'w');
-  const fb = live.feedback;
+  const fb = live.feedback?.said ? live.feedback : null;
   const lastPly = sans.length - 1;
-  const showThreat = () => { const t = biggestThreat(fen, live.userColor === 'w' ? 'b' : 'w'); setHint(t ? [{ from: t.uci.slice(0, 2), to: t.uci.slice(2, 4), color: 'red' }] : []); setHintMsg(t ? `Watch out for ${t.san}. That is their threat.` : 'No direct threat. Improve your worst piece or make a plan.'); };
+  const canRetry = live.setup.coach && !live.over && live.setup.takebacks && !!fb && ['blunder', 'mistake', 'inaccuracy', 'good'].includes(fb.cls) && !/ is good\.$/.test(fb.said.headline);
+  const showThreat = () => { const t = biggestThreat(fen, live.userColor === 'w' ? 'b' : 'w'); setHint(t ? [{ from: t.uci.slice(0, 2), to: t.uci.slice(2, 4), color: 'red' }] : []); setHintMsg(t ? `Watch out for ${t.san}.` : 'No threat right now. Improve your worst piece.'); };
   const showHint = async () => { try { const r = await coachEngine.analyze(fen, { depth: 12 }); const u = r.lines[0]?.pv[0]; if (u) { setHint([{ from: u.slice(0, 2), to: u.slice(2, 4), color: 'green' }]); setHintMsg('Try the green arrow.'); setLive((l) => (l ? { ...l, takebacks: l.takebacks + 1 } : l)); } } catch { /* engine busy */ } };
   const mood: Mood = live.over ? (won ? 'cool' : live.over.result === '1/2-1/2' ? 'neutral' : 'concerned') : fb && ['blunder', 'mistake'].includes(fb.cls) ? 'concerned' : fb && ['best', 'great', 'brilliant'].includes(fb.cls) ? 'happy' : 'neutral';
   const says = live.over ? <><b className="block text-lg">{live.over.result === '1/2-1/2' ? 'Draw' : won ? 'You won!' : 'You lost'}</b>{live.over.reason}. {savedId ? 'Your review is being prepared.' : ''}</>
     : engineError ? engineError : hintMsg ? hintMsg
-    : live.setup.coach && fb ? <span className="flex items-start gap-2"><ClassMark k={fb.cls} size={22} /><span>{fb.text}</span></span>
-    : userTurn ? (live.setup.coach ? 'Your move. I will grade it as soon as you play.' : 'Your move.') : 'Let me think.';
+    : live.setup.coach && fb ? <span className="flex items-start gap-2"><ClassMark k={fb.cls} size={22} /><span><b className={`cls-${fb.cls}`}>{fb.said.headline}</b> {fb.said.body}</span></span>
+    : userTurn ? (live.setup.coach ? 'Your move.' : 'Your move.') : 'Let me think.';
   return (
     <>
       <BoardLayout above={bar(top)} below={bar(bottom)}
+        coach={live.setup.coach || live.over ? <CoachSays mood={mood} size={48}>{says}</CoachSays>
+          : <div className="flex items-center gap-3"><BotFace level={level.id} style={pers.id} nemesis={nemesis} size={48} /><div className="coach-bubble relative flex-1 rounded-lg bg-white px-3.5 py-2.5 text-sm text-[#312e2b]">{says}</div></div>}
         board={<Board fen={shownFen} orientation={orientation} movable={userTurn && viewPly === null ? (live.userColor === 'w' ? 'white' : 'black') : 'none'}
           onMove={userMove} lastMove={last ? [last.slice(0, 2), last.slice(2, 4)] : undefined} blind={peek || live.over ? 0 : live.setup.blind}
           badge={fb && viewPly === null && live.moves[fb.ply] ? badgeFor(live.moves[fb.ply].slice(2, 4), fb.cls) : undefined}
@@ -390,9 +398,7 @@ export function PlayPage({ route = [] }: { route?: string[] }) {
               </div>}
             </div>}>
             <div className="space-y-3">
-              {live.setup.coach || live.over ? <CoachSays mood={mood} size={56}>{says}</CoachSays>
-                : <div className="flex items-center gap-3"><BotFace level={level.id} style={pers.id} nemesis={nemesis} size={56} /><div className="coach-bubble relative flex-1 rounded-lg bg-white px-3.5 py-2.5 text-sm text-[#312e2b]">{says}</div></div>}
-              {live.setup.coach && !live.over && fb && ['blunder', 'mistake', 'inaccuracy'].includes(fb.cls) && live.setup.takebacks && <button className="btn btn-sm" onClick={() => { const u = fb.bestUci; takeback(); setTimeout(() => setHint([{ from: u.slice(0, 2), to: u.slice(2, 4), color: 'green' }]), 50); }}><Icon name="retry" size={18} />Retry this move</button>}
+              {canRetry && <button className="btn btn-primary w-full" onClick={() => { takeback(); setTimeout(() => setHintMsg('Find a better move.'), 50); }}><Icon name="retry" size={18} />Retry this move</button>}
               {live.setup.blind && !live.over ? <button className="btn btn-sm" onPointerDown={() => setPeek(true)} onPointerUp={() => setPeek(false)} onPointerLeave={() => setPeek(false)}><Icon name="eye" size={18} />Hold to see the pieces</button> : null}
               {live.book && <BookPanel live={live} why={why} whyBusy={whyBusy} onWhy={explainDeviation} />}
               <div className="max-h-56 overflow-hidden rounded wide:max-h-none"><div className="h-40 wide:h-auto"><MoveList sans={sans} current={viewPly ?? lastPly} onSelect={(i) => setViewPly(i === lastPly ? null : i)} startPly={fenOf([], live.startFen).turn() === 'b' ? 1 : 0} /></div></div>
@@ -431,12 +437,12 @@ function BookPanel({ live, why, whyBusy, onWhy }: { live: Live; why: { ply: numb
     <div className="rounded-lg bg-ink-900 p-3">
       <h2 className="text-sm font-extrabold">Opening line</h2>
       {inLine && n < b.uci.length && <p className="mt-1 text-xs text-ink-300">Book move {n + 1} of {b.uci.length}{(n % 2 === 0) === (live.userColor === 'w') ? ': your turn, play the line from memory.' : ''}</p>}
-      {inLine && n >= b.uci.length && <p className="mt-1 text-sm text-good">Line complete. From here it's a real game: use the plans you learned.</p>}
+      {inLine && n >= b.uci.length && <p className="mt-1 text-sm text-good">Line complete. Now it's a real game.</p>}
       {teach && <p className="mt-2 text-sm text-ink-200"><b>{teach.san}</b> {teach.mine ? '(you)' : '(them)'}: <Explained text={teach.text} /></p>}
       {d && (
         <div className="mt-2 text-sm">
-          <p className="text-miss">You left the line on move {Math.floor(d.ply / 2) + 1}: you played <b>{sanAt(live.moves, d.ply, d.played)}</b>, the book move is <b>{sanAt(live.moves, d.ply, d.book)}</b>. The game goes on; the review will look at it too.</p>
-          {why?.ply === d.ply ? <WhyBetter c={why.c} className="mt-2" /> : <button className="btn btn-sm mt-2" disabled={whyBusy} onClick={onWhy}>{whyBusy ? 'Comparing…' : 'Why is the book move better?'}</button>}
+          <p className="text-miss">You left the line on move {Math.floor(d.ply / 2) + 1}: you played <b>{sanAt(live.moves, d.ply, d.played)}</b>, the book move is <b>{sanAt(live.moves, d.ply, d.book)}</b>. </p>
+          {why?.ply === d.ply ? <WhyBetter c={why.c} className="mt-2" /> : <button className="btn btn-sm mt-2" disabled={whyBusy} onClick={onWhy}>{whyBusy ? 'Comparing…' : 'Why the book move?'}</button>}
         </div>
       )}
     </div>

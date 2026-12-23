@@ -1,5 +1,6 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import { judge, whyBetter, judgeTry } from '../src/coach/better';
+import { Chess } from 'chess.js';
 import { nodeEngine } from '../src/engine/node';
 import { sanOf } from '../src/chess/util';
 
@@ -114,4 +115,21 @@ describe('judging against the engine', () => {
     const r = await judgeTry(e, fen, 'a7a8q', 'a7a8n');
     expect(r.verdict).not.toBe('best');
   }, 30000);
+});
+
+describe('when the answer is known (puzzles)', () => {
+  // An engine that cannot see the sacrifice: it scores both first moves the same.
+  const blind = (end: number) => ({ analyze: async (fen: string, o: { searchmoves?: string[] }) => ({ bestmove: '', lines: o.searchmoves
+    ? o.searchmoves.map((u, i) => ({ multipv: i + 1, depth: 14, cp: 0, pv: [u] }))
+    : [{ multipv: 1, depth: 14, cp: end, pv: [new Chess(fen).moves({ verbose: true })[0].lan] }] }) }) as unknown as Parameters<typeof judgeTry>[0];
+  const fen = '1r4k1/5pp1/7p/8/8/1Q6/5PPP/4R1K1 w - - 0 1', line = ['b3b8'];
+  it('judges against where the whole answer leads, not only the first move', async () => {
+    expect((await judgeTry(blind(-900), fen, 'b3b8', 'h2h3', 14, line)).verdict).toBe('bad');
+    expect((await judgeTry(blind(-900), fen, 'b3b8', 'h2h3')).verdict).toBe('best');
+  });
+  it('an answer that ends in mate beats a quiet move', async () => {
+    const t = await judgeTry(blind(0), '6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1', 'e1e8', 'h2h3', 14, ['e1e8']);
+    expect(t.verdict).toBe('bad');
+    expect(t.kind).toBe('mate');
+  });
 });

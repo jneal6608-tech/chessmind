@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Board } from '../../ui/Board';
-import { BoardLayout, Panel, Page, Empty, Spinner } from '../../ui/common';
+import { Says } from '../../ui/Says';
+import { BoardLayout, Panel, More, Page, Empty, Spinner } from '../../ui/common';
 import { Icon } from '../../ui/Icon';
 import { Stepper } from '../../ui/Stepper';
 import { Explained } from '../../ui/Explained';
@@ -21,7 +22,7 @@ import { chooseSet, decodePuzzle, loadOpeningPuzzles } from '../../training/libr
 import { repertoire as REP } from '../../store/db';
 import { tryMove, uid } from '../../chess/util';
 import { lookupOpening } from '../../openings/identify';
-import { teachMove, lineSummary } from '../../openings/teachLine';
+import { teachMove, lineSummary, shorten } from '../../openings/teachLine';
 import { go } from '../../services/router';
 import { Explore } from './Lines';
 import { About, ResultBar, toPLine } from './shared';
@@ -51,7 +52,7 @@ function View({ c, data }: { c: Course; data: AppData }) {
   if (tab === 'explore' && coach) return <Explore c={coach} data={data} color={c.color} start={start}>{(p) => <BoardLayout board={p.board} panel={<Panel {...head} footer={p.footer} actions={p.actions}>{p.body}</Panel>} />}</Explore>;
   if (tab === 'puzzles' && !score) return (
     <PuzzleSet key={set} data={data} mode="opening" load={async () => { const rows = await loadOpeningPuzzles(c.id); const r = data.strength.rating; return chooseSet(rows, { count: 5, lo: r - 200, hi: r + 150, seen: new Set(data.attempts.map((a) => a.exerciseId)), rand: Math.random }).map(decodePuzzle); }} onEnd={(right, total) => setScore({ right, total })}>
-      {(s) => <BoardLayout board={s.board} panel={<Panel {...head} footer={s.footer}>{s.body}</Panel>} />}
+      {(s) => <BoardLayout board={s.board} coach={s.coach} panel={<Panel {...head} footer={s.footer}>{s.body}</Panel>} />}
     </PuzzleSet>
   );
 
@@ -70,15 +71,16 @@ function View({ c, data }: { c: Course; data: AppData }) {
   const name = at ? lookupOpening(ch.fen())?.name : undefined;
   const mastered = (lid: string) => !!data.cards.get(`line:${lid}`)?.lastSuccess;
   return (
-    <BoardLayout board={board} panel={(
+    <BoardLayout board={board} coach={<Says c={t ? { headline: `${t.san}.`, body: t.text, mood: 'neutral', tone: 'good' } : { headline: `${c.name}.`, body: shorten(c.summary) || c.ideas[0], mood: 'happy', tone: 'good' }} />} panel={(
       <Panel {...head} footer={<Stepper at={at} max={line.uci.length} onGo={setAt} />} actions={<><button className="btn btn-primary flex-1" onClick={() => go(`openings/learn/${line.id}`)}>Learn this line</button><button className="btn flex-1" onClick={() => go(`openings/practice/${line.id}`)}>From memory</button></>}>
-        <CoachSays>{t ? <><b className="block text-base">{Math.ceil(at / 2)}{at % 2 ? '.' : '...'} {t.san}</b><Explained text={t.text} /></> : <Explained text={c.summary} />}</CoachSays>
-        <div className="mt-3 flex flex-wrap gap-x-1 rounded-lg bg-ink-900 p-2.5 text-sm font-bold leading-relaxed">{line.san.map((s, i) => <button key={i} onClick={() => setAt(i + 1)} className={`rounded px-1 ${i + 1 === at ? 'bg-ink-600 text-white' : 'text-ink-200 hover:text-white'} ${line.trap?.badPly === i ? 'underline decoration-miss decoration-2' : ''}`}>{i % 2 === 0 ? <span className="text-ink-400">{i / 2 + 1}. </span> : ''}{s}</button>)}</div>
+        <div className="flex flex-wrap gap-x-1 rounded-lg bg-ink-900 p-2.5 text-sm font-bold leading-relaxed">{line.san.map((s, i) => <button key={i} onClick={() => setAt(i + 1)} className={`rounded px-1 ${i + 1 === at ? 'bg-ink-600 text-white' : 'text-ink-200 hover:text-white'} ${line.trap?.badPly === i ? 'underline decoration-miss decoration-2' : ''}`}>{i % 2 === 0 ? <span className="text-ink-400">{i / 2 + 1}. </span> : ''}{s}</button>)}</div>
         {name && <p className="mt-1.5 text-xs text-ink-300">{name}</p>}
         {line.trap && at > line.trap.badPly && <p className="mt-2 text-sm text-miss"><Explained text={line.trap.text} /></p>}
         {at === line.uci.length && <div className="mt-3 text-sm"><h2 className="font-extrabold">Where this leaves you</h2><ul className="mt-1 list-disc space-y-0.5 pl-5 text-ink-200">{lineSummary(ch.fen(), c.color).map((x) => <li key={x}>{x}</li>)}</ul></div>}
 
-        <h2 className="mt-5 font-extrabold">Lines</h2>
+        {(t?.more || !t) && <More key={at} className="mt-1">{<p className="text-sm"><Explained text={t?.more ?? c.summary} /></p>}</More>}
+
+        <h2 className="mt-4 font-extrabold">Lines</h2>
         <div className="-mx-1 mt-1">{lines.map((l, i) => (
           <button key={l.id} className={`row ${i === idx ? '!bg-ink-700' : ''}`} aria-current={i === idx} onClick={() => { setIdx(i); setAt(0); }}>
             <Icon name={mastered(l.id) ? 'check' : l.trap ? 'flag' : 'book'} size={26} /><span className="min-w-0 flex-1"><span className="block text-sm font-extrabold">{l.name}</span>{LINE_ABOUT[l.id] && <span className="line-clamp-2 text-xs text-ink-300">{LINE_ABOUT[l.id]}</span>}</span></button>

@@ -2,7 +2,7 @@
 // single themes, opening puzzles and the Pressure cooker. All of them draw from
 // the 40,000-puzzle library and lean toward the ideas you miss.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BoardLayout, Panel, PlayerBar, Page, Spinner, Segmented, Bar } from '../ui/common';
+import { BoardLayout, Panel, More, PlayerBar, Page, Spinner, Segmented, Bar } from '../ui/common';
 import { Icon } from '../ui/Icon';
 import { useAppData, type AppData } from '../services/data';
 import { useCoach, type CoachState } from '../services/coach';
@@ -10,8 +10,6 @@ import { PuzzleBoard, type PuzzleOutcome } from '../ui/PuzzleBoard';
 import { Board } from '../ui/Board';
 import { MiniBoard } from '../ui/MiniBoard';
 import { Delta } from '../ui/coachUi';
-import { CoachSays } from '../ui/Coach';
-import { Explained } from '../ui/Explained';
 import { attempts as AT, kv } from '../store/db';
 import { puzzleRating, stakes, glickoStep, RATED_MODES } from '../training/puzzleRating';
 import { THEME_LABEL } from '../training/themes';
@@ -19,7 +17,6 @@ import { uid } from '../chess/util';
 import { go } from '../services/router';
 import type { Exercise } from '../training/types';
 import { rng } from '../training/drills';
-import { THEME_GUIDE } from '../data/themeGuides';
 import { playSound } from '../services/sound';
 import { chooseNext, decodePuzzle, loadBand, loadNear, loadOpeningPuzzles, rememberPuzzle, type LibRow } from '../training/library';
 import { TAG_THEME } from '../training/libraryThemes';
@@ -27,6 +24,9 @@ import { recordAttempt } from '../training/record';
 import { PATH_MODES, pathLevel } from '../training/puzzlePath';
 import { weakThemes } from '../training/weakThemes';
 import { PuzzleLesson } from '../ui/PuzzleLesson';
+import { useCoachedPuzzle, type Solved } from '../ui/useCoachedPuzzle';
+import { Says, SideMark, sideName } from '../ui/Says';
+import { answerWords } from '../coach/brief';
 import { levelFor } from '../coach/explain';
 import { COURSE_BY_ID } from '../data/repertoire';
 
@@ -140,9 +140,7 @@ function Solve({ data, coach, kind }: { data: AppData; coach: CoachState; kind: 
   const rand = useRef(rng(Date.now() % 2147483647));
   const token = useRef(0);
   const [ex, setEx] = useState<Exercise | null>(null);
-  const [res, setRes] = useState<(PuzzleOutcome & { delta: number; hints: number }) | null>(null);
-  const [hint, setHint] = useState(0);
-  const [again, setAgain] = useState(0); // retries are for learning: they change nothing
+  const [res, setRes] = useState<(Solved & { delta: number }) | null>(null);
   const [marks, setMarks] = useState<{ ok: boolean; ex: Exercise }[]>([]);
   const [solvedAtStart] = useState(() => data.attempts.filter((a) => PATH_MODES.has(a.mode) && a.success).length);
   const [empty, setEmpty] = useState('');
@@ -152,7 +150,7 @@ function Solve({ data, coach, kind }: { data: AppData; coach: CoachState; kind: 
 
   async function next() {
     const mine = ++token.current;
-    setRes(null); setHint(0); setAgain(0); setEx(null);
+    setRes(null); setEx(null);
     const target = rating.rating + (kind.shift ?? 0);
     let pool: LibRow[];
     try { pool = kind.opening ? await loadOpeningPuzzles(kind.opening) : await loadNear(target, kind.themes ? 250 : 100); }
@@ -168,7 +166,6 @@ function Solve({ data, coach, kind }: { data: AppData; coach: CoachState; kind: 
   useEffect(() => { void next(); return () => { token.current++; }; }, []);
 
   const nextRef = useRef<(() => void) | null>(null);
-  nextRef.current = res ? () => void next() : null;
   useEffect(() => {
     const f = (e: KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && nextRef.current && !/INPUT|BUTTON|A/.test((e.target as HTMLElement).tagName)) { e.preventDefault(); nextRef.current(); } };
     window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f);
@@ -179,67 +176,64 @@ function Solve({ data, coach, kind }: { data: AppData; coach: CoachState; kind: 
     return () => clearInterval(t);
   }, [ex?.id, !!res, pressure]);
 
-  async function done(r: PuzzleOutcome) {
+  async function done(r: Solved) {
     if (!ex) return;
-    const clean = r.success && hint === 0;
+    const clean = r.success && r.hints === 0;
     let delta = 0;
     if (rated) {
       const after = glickoStep(rating.rating, rating.rd, ex.rating, clean ? 1 : 0);
       delta = Math.round(after.rating) - rating.rating;
       setRating({ ...rating, rating: Math.round(after.rating), rd: Math.round(after.rd), games: rating.games + 1 });
     }
-    setRes({ ...r, delta, hints: hint });
+    setRes({ ...r, delta });
     setMarks((m) => [...m, { ok: clean, ex }]);
     seen.current.add(ex.id);
-    await recordAttempt(ex, { success: r.success, timeMs: r.timeMs, hints: hint, mode: kind.mode });
+    await recordAttempt(ex, { success: r.success, timeMs: r.timeMs, hints: r.hints, mode: kind.mode });
   }
 
+  const p = useCoachedPuzzle({ ex: pressure ? null : ex, data, onResult: (r) => void done(r), weak: ex ? weak.find((w) => w.theme === ex.theme)?.why : undefined });
+  const ended = pressure ? !!res : p.ended;
+  nextRef.current = res && ended ? () => void next() : null;
   const st = ex && rated ? stakes(rating, ex.rating) : null;
   const limit = pressure && ex ? Math.max(8000, Math.min(25000, 6000 + ex.solution.length * 3500)) : undefined;
   const side = ex?.fen.split(' ')[1];
   const path = pathLevel(solvedAtStart + marks.filter((m) => m.ok).length);
   return (
     <BoardLayout
-      board={ex ? <PuzzleBoard key={ex.id + again} ex={ex} bare onDone={again ? () => undefined : done} hint={hint} theme={data.settings.boardTheme} coords={data.settings.showCoords} timeLimitMs={again ? undefined : limit} />
+      coach={!ex ? undefined : !pressure ? p.coach : res ? <Says c={res.success ? { headline: 'Correct!', body: answerWords(ex.fen, ex.solution), mood: 'cool', tone: 'best', k: 'best' } : { headline: res.wrongMove ? 'Not that one.' : 'Out of time.', body: answerWords(ex.fen, ex.solution), mood: 'concerned', tone: 'mistake', k: 'mistake' }} />
+        : <Says c={{ headline: `${sideName(ex.fen)} to move.`, body: 'The clock is running.', mood: 'thinking', tone: 'good' }} mark={<SideMark side={side!} />} />}
+      board={ex ? (pressure ? <PuzzleBoard key={ex.id} ex={ex} bare onDone={(r) => void done({ ...r, hints: 0 })} theme={data.settings.boardTheme} coords={data.settings.showCoords} timeLimitMs={limit} /> : p.board)
         : <div className="relative"><MiniBoard theme={data.settings.boardTheme} coords={false} />{!empty && <div className="absolute inset-0 grid place-items-center"><Spinner className="!h-8 !w-8" /></div>}</div>}
       panel={(
         <Panel title={kind.title} icon={pressure ? 'timer' : kind.opening ? 'book' : 'puzzle'} back={kind.back ?? 'puzzles'} right={kind.themes || kind.opening ? <span className="text-sm tabular-nums text-ink-300">{ok}/{marks.length}</span> : undefined}
-          footer={res ? (
-            <div className="flex gap-2 wide:block wide:space-y-2">
-              <button className="btn btn-primary btn-lg flex-1 wide:w-full" onClick={() => void next()}>Next<span className="hidden wide:inline">puzzle</span></button>
-              <div className="flex gap-2">
-                {!res.success && <button className="btn flex-1" onClick={() => setAgain((k) => k + 1)}>Try again</button>}
-                <button className="btn flex-1" onClick={() => go(`analysis/${encodeURIComponent(ex!.fen)}`)}>Analyse</button>
-              </div>
-            </div>
-          ) : (
+          footer={ended ? (
             <div className="flex gap-2">
-              <button className="btn flex-1" disabled={!ex || hint >= 2} onClick={() => setHint((h) => h + 1)}><Icon name="bulb" size={20} />{hint ? 'Show the move' : 'Hint'}</button>
-              {!rated && <button className="btn flex-1" disabled={!ex} onClick={() => void next()}>Skip</button>}
+              {!pressure && !p.res?.success && <button className="btn flex-1 whitespace-nowrap" onClick={p.again}>Try again</button>}
+              <button className="btn flex-1" onClick={() => go(`analysis/${encodeURIComponent(ex!.fen)}`)}>Analyse</button>
+              <button className="btn btn-primary flex-1" onClick={() => void next()}>Next</button>
+            </div>
+          ) : pressure ? undefined : (
+            <div className="flex gap-2">
+              {p.tools}
+              {(!rated || res) && <button className="btn flex-1" disabled={!ex} onClick={() => void next()}>{res ? 'Next' : 'Skip'}</button>}
             </div>
           )}>
           {empty ? <div className="space-y-3 text-sm"><p>{empty}</p><button className="btn" onClick={() => void next()}>Try again</button></div> : (
             <>
-              <div className={`flex items-center gap-3 rounded-lg p-3 ${res ? (res.success ? 'bg-brass-600/30' : 'bg-blunder/20') : 'bg-ink-900'}`}>
-                {res ? <Icon name={res.success ? 'check' : 'cross'} size={34} /> : <span className={`h-8 w-8 rounded ring-2 ${side === 'b' ? 'bg-ink-950 ring-ink-500' : 'bg-white ring-white'}`} />}
-                <span className="text-lg font-extrabold">{!ex ? 'Finding your next puzzle…' : res ? (res.success ? (res.hints ? 'Solved with a hint' : 'Correct!') : 'Incorrect') : `${side === 'w' ? 'White' : 'Black'} to move`}</span>
-              </div>
+              {!ex && <p className="flex items-center gap-2 text-sm"><Spinner /> Finding your next puzzle…</p>}
               {rated && (
-                <div className="mt-3 flex items-end justify-between">
+                <div className="flex items-end justify-between">
                   <div><div className="text-4xl font-extrabold leading-none tabular-nums">{rating.rating}</div><div className="mt-1 text-xs text-ink-300">Puzzle rating</div></div>
                   <div className="text-right">{res ? <Delta v={res.delta} /> : st && <span className="text-xs font-bold tabular-nums"><span className="text-good">+{st.win}</span> <span className="text-ink-500">/</span> <span className="text-blunder">{st.loss}</span></span>}<div className="mt-1 text-xs text-ink-300">Streak {streak}</div></div>
                 </div>
               )}
               {PATH_MODES.has(kind.mode) && !kind.themes && !kind.opening && <div className="mt-3"><div className="mb-1 flex justify-between text-xs text-ink-300"><span className="font-bold">{path.name}</span><span className="tabular-nums">{path.into}/{path.need}</span></div><Bar value={path.into} max={path.need} /></div>}
-              <div className="mt-3">
-                {ex && !res && <CoachSays mood="thinking">{hint ? <Explained text={THEME_GUIDE[ex.theme]?.ask[0] ?? 'Look at checks first, then captures, then threats.'} /> : pressure ? 'The clock is running. Checks, captures, threats, then decide.' : 'Your opponent just moved. What changed, and what did they leave behind?'}</CoachSays>}
-                {ex && res && <PuzzleLesson key={ex.id} ex={ex} res={res} level={level} weak={weak.find((w) => w.theme === ex.theme)?.why} />}
-              </div>
+              <div className="mt-3">{pressure ? ex && res && <More key={ex.id} label="Why it works"><PuzzleLesson ex={ex} res={res} level={level} weak={weak.find((w) => w.theme === ex.theme)?.why} /></More> : p.more}</div>
               {marks.length > 0 && (
                 <div className="mt-4"><div className="label mb-1.5">This session</div>
                   <div className="flex flex-wrap gap-1.5">{marks.map((m, i) => <button key={i} title={`${THEME_LABEL[m.ex.theme] ?? ''} ${m.ex.rating}`} onClick={() => void openSaved(m.ex)}><Icon name={m.ok ? 'check' : 'cross'} size={22} /></button>)}</div></div>
               )}
-              {rated && !res && <p className="mt-4 text-xs text-ink-400">The theme stays hidden until you answer, like in a real game. A hint counts as a miss for your rating.</p>}
+              {rated && !res && <p className="mt-4 text-xs text-ink-400">A hint counts as a miss for your rating.</p>}
             </>
           )}
         </Panel>
@@ -308,26 +302,20 @@ function useDaily(data: AppData, coach: CoachState): DailyState | null {
 function Daily({ data, coach }: { data: AppData; coach: CoachState }) {
   const s = useDaily(data, coach);
   const [i, setI] = useState(0);
-  const [again, setAgain] = useState(0);
-  const [hint, setHint] = useState(0);
-  const [res, setRes] = useState<PuzzleOutcome | null>(null);
+  const tried = (id: string) => data.attempts.filter((a) => a.exerciseId === id && a.mode === 'daily');
+  const cur = s?.days[i].ex ?? null;
+  const p = useCoachedPuzzle({ ex: cur, data, body: 'Take your time with this one.', onResult: (r) => { if (cur && !tried(cur.id).length) void recordAttempt(cur, { success: r.success, timeMs: r.timeMs, hints: r.hints, mode: 'daily' }); } });
   if (!s) return <Page title="Daily puzzle" icon="calendar"><Spinner /></Page>;
   const { ex, date } = s.days[i];
-  const tried = (id: string) => data.attempts.filter((a) => a.exerciseId === id && a.mode === 'daily');
-  const pick = (k: number) => { setI(k); setRes(null); setHint(0); setAgain((n) => n + 1); };
-  const side = ex.fen.split(' ')[1];
-  async function done(r: PuzzleOutcome) {
-    setRes(r);
-    if (!tried(ex.id).length) await recordAttempt(ex, { success: r.success, timeMs: r.timeMs, hints: hint, mode: 'daily' });
-  }
+  const pick = (k: number) => (k === i ? p.again() : setI(k));
   return (
     <BoardLayout
-      board={<PuzzleBoard key={ex.id + again} ex={ex} bare hint={hint} onDone={done} theme={data.settings.boardTheme} coords={data.settings.showCoords} />}
+      board={p.board} coach={p.coach}
       panel={(
-        <Panel title="Daily puzzle" icon="calendar" back="puzzles" footer={res ? <div className="flex gap-2"><button className="btn flex-1" onClick={() => pick(i)}>Try again</button><button className="btn btn-primary flex-1" onClick={() => go('puzzles/rated')}>More puzzles</button></div> : <button className="btn w-full" disabled={hint >= 2} onClick={() => setHint(hint + 1)}><Icon name="bulb" size={20} />{hint ? 'Show the move' : 'Hint'}</button>}>
-          <div className="text-sm text-ink-300">{date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
-          <div className="mt-1 text-xl font-extrabold">{res ? (res.success ? 'Solved!' : 'Not this time') : `${side === 'w' ? 'White' : 'Black'} to move`}</div>
-          <div className="mt-3">{res ? <PuzzleLesson key={ex.id + again} ex={ex} res={res} level={levelFor(data.strength.rating, data.settings.coachLevel)} /> : <CoachSays mood="thinking">{hint ? <Explained text={THEME_GUIDE[ex.theme]?.ask[0] ?? 'Checks, captures, threats.'} /> : 'Take your time with this one. Look at every check and capture before you move.'}</CoachSays>}</div>
+        <Panel title="Daily puzzle" icon="calendar" back="puzzles" right={<span className="text-sm tabular-nums text-ink-300">{ex.rating}</span>}
+          footer={p.ended ? <div className="flex gap-2"><button className="btn flex-1" onClick={p.again}>Try again</button><button className="btn btn-primary flex-1" onClick={() => go('puzzles/rated')}>More puzzles</button></div> : <div className="flex gap-2">{p.tools}</div>}>
+          <div className="mb-3 text-sm font-bold text-ink-300">{date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
+          {p.more}
           <div className="label mt-5 mb-1.5">Last seven days</div>
           <div className="grid grid-cols-7 gap-1.5">{s.days.map((d, k) => { const t = tried(d.ex.id); return <button key={d.key} onClick={() => pick(k)} aria-label={d.date.toDateString()} className={`flex flex-col items-center gap-1 rounded-md py-2 text-xs font-bold ${k === i ? 'bg-ink-700' : 'bg-ink-900 hover:bg-ink-800'}`}><span className="text-ink-300">{d.date.toLocaleDateString(undefined, { weekday: 'narrow' })}</span>{t.length ? <Icon name={t.some((a) => a.success) ? 'check' : 'cross'} size={20} /> : <span className="grid h-5 place-items-center tabular-nums">{d.date.getDate()}</span>}</button>; })}</div>
         </Panel>

@@ -5,7 +5,7 @@ import { WhyBetter } from './WhyBetter';
 import { useEffect, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Board, type Arrow } from './Board';
-import { BoardLayout, Panel, Spinner } from './common';
+import { BoardLayout, Panel, More, Spinner } from './common';
 import { Stepper } from './Stepper';
 import { Icon } from './Icon';
 import { CoachSays } from './Coach';
@@ -60,8 +60,10 @@ export function IdeaLab({ fen, level, intro, theme, coords = true, onClose }: { 
     finally { setBusy(false); }
   }
   const atStart = boardFen === fen;
+  const latest = [...log].reverse().find((e): e is Entry => e.kind === 'try')?.verdict;
   return (
     <BoardLayout
+      coach={busy ? <CoachSays size={48} mood="thinking" text="Let me check that." /> : latest ? <CoachSays size={48} mood={latest.ok ? 'happy' : 'concerned'}><b>{latest.headline}</b> <Explained text={latest.reason} /></CoachSays> : <CoachSays size={48} text={intro ?? "Play any move and I'll show you what happens."} />}
       board={<Board fen={boardFen} orientation={me === 'w' ? 'white' : 'black'} movable={atStart && !busy ? (me === 'w' ? 'white' : 'black') : 'none'} onMove={onMove} lastMove={last} arrows={arrows} theme={theme} coords={coords} />}
       panel={
         <Panel title="Try your own idea" icon="bulb" back={onClose}
@@ -74,15 +76,12 @@ export function IdeaLab({ fen, level, intro, theme, coords = true, onClose }: { 
             </form>
           </div>}>
           <div className="space-y-3">
-            <CoachSays size={52} text={intro ?? "Play any move on the board. I'll show you what happens next and explain whether it works."} />
-          {!log.length && !busy && <p className="text-sm text-ink-400">{atStart ? `You are ${me === 'w' ? 'White' : 'Black'}. Make a move.` : ''}</p>}
           {log.map((e, i) => e.kind === 'qa' ? (
             <div key={i} className="text-sm"><div className="text-brass-300 font-semibold">You asked: {e.q}</div><p className="mt-1 text-ink-200 leading-relaxed whitespace-pre-wrap"><Explained text={e.a} /></p></div>
           ) : (
             <div key={i} className={`rounded-lg bg-ink-900 p-3 text-sm`}>
               <div className={`flex items-center gap-2 font-extrabold ${e.verdict.ok ? 'text-good' : 'text-blunder'}`}><Icon name={e.verdict.ok ? 'check' : 'cross'} size={22} />{e.verdict.headline}</div>
-              <p className="mt-1 text-ink-100"><Explained text={e.verdict.reason} /></p>
-              <div className="mt-2 label">What happens</div>
+              <div className="mt-1 label">What happens</div>
               <ol className="mt-1 space-y-1">
                 {e.verdict.story.map((s, j) => (
                   <li key={j} role="button" tabIndex={0} className={`cursor-pointer text-left hover:text-brass-300 ${show?.steps === e.verdict.story && show.i === j ? 'text-brass-300' : 'text-ink-200'}`} onClick={() => play(e.verdict.story, j)}>
@@ -90,6 +89,7 @@ export function IdeaLab({ fen, level, intro, theme, coords = true, onClose }: { 
                 ))}
               </ol>
               <p className="mt-2 text-ink-300">Result: <b className="text-ink-100">{e.verdict.result}</b>.</p>
+              <More className="mt-1" label="Compare with the best move">
               {e.verdict.compare && <WhyBetter c={e.verdict.compare} className="mt-2" />}
               {e.verdict.better && (
                 <div className="mt-3 border-t border-ink-700 pt-2">
@@ -103,13 +103,14 @@ export function IdeaLab({ fen, level, intro, theme, coords = true, onClose }: { 
                   <p className="mt-1 text-ink-300">Result: <b className="text-ink-100">{e.verdict.better.result}</b>.</p>
                 </div>
               )}
+              </More>
               <div className="mt-2 flex gap-2">
                 <button className="btn btn-sm" onClick={() => play(e.verdict.story, 0)}>Show me on the board</button>
                 <button className="btn btn-sm" onClick={reset}>Try another move</button>
               </div>
             </div>
           ))}
-          {busy && <div className="flex items-center gap-2 text-sm text-ink-400"><Spinner /> Checking with Stockfish</div>}
+          {busy && <Spinner />}
           </div>
         </Panel>
       } />
