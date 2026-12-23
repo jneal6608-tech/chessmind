@@ -117,6 +117,14 @@ Open the deployed site in Safari → Share → **Add to Home Screen**. It then o
 full screen like an app, works offline, and Safari keeps its data (sites that
 are not on the Home Screen can have their storage cleared after a week unused).
 
+### Offline
+
+After one visit with a connection the whole app is saved on the device: pages,
+engine, piece pictures and every puzzle (about 8 MB). Settings → Your data shows
+whether it is **Ready**. Puzzles stay saved across app updates. Videos, the opening
+explorer, Chess.com sync and the optional Claude coach need a connection. See
+`src/sw/sw.js` and `src/services/offline.ts`.
+
 ### Self-updating
 
 Each build writes `version.json` and a service worker (`sw.js`). The app checks
@@ -292,7 +300,7 @@ their channels and are only embedded. ChessMind is therefore GPLv3.
 
 ## Tests
 
-`npm test` runs 392 tests (Vitest, Stockfish running in Node):
+`npm test` runs 401 tests (Vitest, Stockfish running in Node):
 
 - **Rules** (`tests/rules.test.ts`): legal destinations, pins, castling (both
   sides, through/out of check, lost rights), en passant (and its expiry),

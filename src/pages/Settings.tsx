@@ -9,6 +9,7 @@ import { setSound } from '../services/sound';
 import { Board, boardPrefs } from '../ui/Board';
 import { syncChessCom, subscribeSync, type SyncStatus } from '../sync/session';
 import { setAnalysisFlavor, fullEngineAvailable } from '../engine/browser';
+import { offlineWords, saveForOffline, subscribeOffline, type OfflineState } from '../services/offline';
 
 const TABS = [{ value: 'account', label: 'Account', icon: 'play' }, { value: 'board', label: 'Board', icon: 'map' }, { value: 'coach', label: 'Coach and engine', icon: 'bot' }, { value: 'data', label: 'Your data', icon: 'devices' }] as const;
 
@@ -26,6 +27,8 @@ export function SettingsPage() {
   const [tok, setTok] = useState('');
   const [hasToken, setHasToken] = useState(false);
   useEffect(() => { kv.get<string>('lichessToken').then((t) => setHasToken(!!t)); }, []);
+  const [off, setOff] = useState<OfflineState | null>(null);
+  useEffect(() => { saveForOffline(); return subscribeOffline(setOff); }, []);
   const [store, setStore] = useState<{ used: number; persisted: boolean } | null>(null);
   useEffect(() => { (async () => { try { const e = await navigator.storage?.estimate?.(); const p = await navigator.storage?.persisted?.(); if (e) setStore({ used: e.usage ?? 0, persisted: !!p }); } catch { /* unsupported */ } })(); }, []);
   const [sync, setSyncSt] = useState<SyncStatus | null>(null);
@@ -101,6 +104,11 @@ export function SettingsPage() {
             {hasKey && <button className="btn" onClick={async () => { await apiKey.set(''); setHasKey(false); await upd({ aiEnabled: false }); }}>Remove</button>}</div>
           <Toggle disabled={!hasKey} on={!!(s.aiEnabled && hasKey)} onChange={(v) => upd({ aiEnabled: v })} label="Use Claude in the coach" />
           <label className="mt-2 block"><span className="label block">Model</span><input className="input mt-1" value={s.aiModel} onChange={(e) => upd({ aiModel: e.target.value })} /></label>
+        </Card>}
+        {tab === 'data' && <Card title="Offline">
+          <p className="text-sm text-ink-200">{'serviceWorker' in navigator ? offlineWords(off, navigator.onLine) : 'This browser cannot save the app for offline use.'}</p>
+          {off && off.have < off.total && <><div className="mt-2 h-2 overflow-hidden rounded bg-ink-900"><div className="h-full bg-good" style={{ width: `${(100 * off.have) / off.total}%` }} /></div><button className="btn btn-sm mt-3" disabled={!navigator.onLine} onClick={saveForOffline}>Save everything now</button></>}
+          <p className="mt-2 text-xs text-ink-300">Videos, the opening explorer and new Chess.com games still need a connection. On a phone, add ChessMind to your Home Screen so the browser keeps it.</p>
         </Card>}
         {tab === 'data' && <Card title="Your data">
           <p className="text-sm text-ink-300">Everything is stored in this browser (IndexedDB) and survives restarts. Export a backup regularly, especially before clearing browser data or switching devices.</p>

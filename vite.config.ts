@@ -1,6 +1,9 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fillWorker } from './src/sw/build';
 
 const BUILD_ID = Date.now().toString(36);
 
@@ -12,32 +15,13 @@ function selfUpdate(): Plugin {
     generateBundle(_, bundle) {
       const files = Object.keys(bundle).filter((f) => !f.endsWith('.map'));
       this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ id: BUILD_ID, built: new Date().toISOString() }) });
-      const sw = `// ChessMind service worker (generated at build ${BUILD_ID}).
-const VERSION = ${JSON.stringify(BUILD_ID)};
-const PRECACHE = ${JSON.stringify(['./', './index.html', './favicon.svg', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', ...files.map((f) => './' + f), './engine/stockfish-19-lite-single.js', './engine/stockfish-19-lite-single.wasm'])};
-self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open('cm-' + VERSION).then((c) => Promise.all(PRECACHE.map((u) => c.add(u).catch(() => undefined)))));
-});
-self.addEventListener('activate', (e) => {
-  // Keep older hashed files (a page still open may need them); drop caches older than the last two builds.
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('cm-')).slice(0, -2).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
-});
-self.addEventListener('message', (e) => { if (e.data === 'skip') self.skipWaiting(); });
-self.addEventListener('fetch', (e) => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  const isPage = e.request.mode === 'navigate' || url.pathname.endsWith('/index.html');
-  const isVersion = url.pathname.endsWith('/version.json');
-  if (isVersion) return;
-  if (isPage) {
-    // Network first, so a new version arrives as soon as you are online.
-    e.respondWith(fetch(e.request).then((r) => { const copy = r.clone(); caches.open('cm-' + VERSION).then((c) => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request, { ignoreVary: true }).then((r) => r || caches.match('./index.html', { ignoreVary: true }))));
-    return;
-  }
-  // Hashed assets and the engine never change: cache first.
-  e.respondWith(caches.match(e.request, { ignoreVary: true }).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok) { const copy = r.clone(); caches.open('cm-' + VERSION).then((c) => c.put(e.request, copy)); } return r; })));
-});
-`;
+      const list = (dir: string) => readdirSync(`public/${dir}`).sort().map((f) => `./${dir}/${f}`);
+      const puzzles = list('puzzles'), hash = createHash('sha256');
+      for (const f of puzzles) hash.update(f).update(readFileSync(`public/${f}`));
+      const sw = fillWorker(readFileSync('src/sw/sw.js', 'utf8'), {
+        version: BUILD_ID, lib: hash.digest('hex').slice(0, 10), extra: puzzles,
+        core: ['./index.html', './favicon.svg', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', ...files.filter((f) => f !== 'index.html').map((f) => './' + f), ...list('pieces'), './engine/stockfish-19-lite-single.js', './engine/stockfish-19-lite-single.wasm'],
+      });
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: sw });
     },
   };

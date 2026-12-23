@@ -13,6 +13,8 @@ export function setAnalysisFlavor(f: Flavor) {
   analysisEngine.terminate();
 }
 export async function fullEngineAvailable(): Promise<boolean> {
+  // Used before and kept on this device: works offline too.
+  try { if (await caches.match(`${import.meta.env.BASE_URL}engine/stockfish-19-single.js`) && await caches.match(`${import.meta.env.BASE_URL}engine/stockfish-19-single.wasm`)) return true; } catch { /* no cache storage */ }
   try { const r = await fetch(`${import.meta.env.BASE_URL}engine/stockfish-19-single.js`, { method: 'HEAD' }); return r.ok && !(r.headers.get('content-type') ?? '').includes('html'); } catch { return false; }
 }
 

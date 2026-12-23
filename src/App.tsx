@@ -7,7 +7,7 @@ import { analyzeSoon, subscribeQueue } from './services/analysisQueue';
 import { getSettings } from './store/settings';
 import { setSound } from './services/sound';
 import { startSession, subscribeSync, type SyncStatus } from './sync/session';
-import { setAnalysisFlavor } from './engine/browser';
+import { setAnalysisFlavor, fullEngineAvailable } from './engine/browser';
 import { startUpdateChecks, subscribeUpdate } from './services/updates';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { NAV, MOBILE_TABS, activeNav } from './ui/nav';
@@ -108,7 +108,9 @@ export function App() {
   const [sync, setSync] = useState<SyncStatus | null>(null);
   const [update, setUpdate] = useState(false);
   useEffect(() => {
-    getSettings().then((s) => { setSound(s.sound); boardPrefs.coords = s.coordsPlace; setAnalysisFlavor(s.engine); analyzeSoon(); });
+    getSettings().then(async (s) => { setSound(s.sound); boardPrefs.coords = s.coordsPlace;
+      if (s.engine === 'full' && await fullEngineAvailable()) setAnalysisFlavor('full'); // offline without it: the small engine still reviews
+      analyzeSoon(); });
     void startSession();
     startUpdateChecks();
     // Ask the browser (Safari on iPhone especially) to keep our data.
